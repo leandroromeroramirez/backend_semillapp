@@ -1,0 +1,81 @@
+package repository
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"semillapp-backend/internal/domain"
+)
+
+type GroupRepository interface {
+	CreateGroup(ctx context.Context, orgID string, req *domain.CreateGroupRequest) (*domain.Group, error)
+	ListGroups(ctx context.Context, orgID string) ([]domain.Group, error)
+}
+
+type groupRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewGroupRepository(db *pgxpool.Pool) GroupRepository {
+	return &groupRepository{db: db}
+}
+
+func (r *groupRepository) CreateGroup(ctx context.Context, orgID string, p *domain.CreateGroupRequest) (*domain.Group, error) {
+	if r.db == nil {
+		// Mock Mode
+		return &domain.Group{
+			ID:             "mock-group-id",
+			OrganizationID: orgID,
+			Name:           p.Name,
+			LEDUserID:      p.LEDUserID,
+			ApoyoUserID:    p.ApoyoUserID,
+		}, nil
+	}
+
+	query := `
+		INSERT INTO groups (organization_id, name, led_user_id, apoyo_user_id, program_id, study_id, meeting_address, meeting_day_of_week)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, is_active, created_at, updated_at
+	`
+	grp := &domain.Group{
+		OrganizationID:   orgID,
+		Name:             p.Name,
+		LEDUserID:        p.LEDUserID,
+		ApoyoUserID:      p.ApoyoUserID,
+		ProgramID:        p.ProgramID,
+		StudyID:          p.StudyID,
+		MeetingAddress:   p.MeetingAddress,
+		MeetingDayOfWeek: p.MeetingDayOfWeek,
+	}
+
+	err := r.db.QueryRow(ctx, query, orgID, p.Name, p.LEDUserID, p.ApoyoUserID, p.ProgramID, p.StudyID, p.MeetingAddress, p.MeetingDayOfWeek).
+		Scan(&grp.ID, &grp.IsActive, &grp.CreatedAt, &grp.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	return grp, nil
+}
+
+func (r *groupRepository) ListGroups(ctx context.Context, orgID string) ([]domain.Group, error) {
+	if r.db == nil {
+		return []domain.Group{}, nil
+	}
+	
+	query := `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND is_active = true ORDER BY created_at DESC`
+	rows, err := r.db.Query(ctx, query, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var groups []domain.Group
+	for rows.Next() {
+		var g domain.Group
+		if err := rows.Scan(&g.ID, &g.OrganizationID, &g.Name, &g.LEDUserID, &g.ApoyoUserID, &g.IsActive, &g.CreatedAt, &g.UpdatedAt); err != nil {
+			return nil, err
+		}
+		groups = append(groups, g)
+	}
+	return groups, nil
+}

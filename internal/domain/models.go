@@ -1,0 +1,147 @@
+package domain
+
+import "time"
+
+// Organization representa una iglesia o entidad multi-tenant.
+type Organization struct {
+	ID        string    `json:"id" db:"id"`
+	Name      string    `json:"name" db:"name"`
+	Slug      string    `json:"slug" db:"slug"`
+	LogoURL   *string   `json:"logo_url" db:"logo_url"`
+	IsActive  bool      `json:"is_active" db:"is_active"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// User representa al usuario autenticado (extiende perfil de auth.users).
+type User struct {
+	ID        string    `json:"id" db:"id"`
+	FullName  string    `json:"full_name" db:"full_name"`
+	AvatarURL *string   `json:"avatar_url" db:"avatar_url"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// Group representa el grupo de discipulado.
+type Group struct {
+	ID                string    `json:"id" db:"id"`
+	OrganizationID    string    `json:"organization_id" db:"organization_id"`
+	Name              string    `json:"name" db:"name"`
+	LEDUserID         string    `json:"led_user_id" db:"led_user_id"`
+	ApoyoUserID       *string   `json:"apoyo_user_id" db:"apoyo_user_id"`
+	ProgramID         *string   `json:"program_id" db:"program_id"`
+	StudyID           *string   `json:"study_id" db:"study_id"`
+	CurrentPericopeID *string   `json:"current_pericope_id" db:"current_pericope_id"`
+	MeetingAddress    *string   `json:"meeting_address" db:"meeting_address"`
+	MeetingDayOfWeek  *int      `json:"meeting_day_of_week" db:"meeting_day_of_week"`
+	MeetingTime       *string   `json:"meeting_time" db:"meeting_time"` // time representation
+	IsActive          bool      `json:"is_active" db:"is_active"`
+	CreatedAt         time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// Session representa una sesión de aprendizaje activa o programada.
+type Session struct {
+	ID             string     `json:"id" db:"id"`
+	GroupID        string     `json:"group_id" db:"group_id"`
+	PericopeID     string     `json:"pericope_id" db:"pericope_id"`
+	ScheduledAt    time.Time  `json:"scheduled_at" db:"scheduled_at"`
+	StartedAt      *time.Time `json:"started_at" db:"started_at"`
+	ClosedAt       *time.Time `json:"closed_at" db:"closed_at"`
+	Status         string     `json:"status" db:"status"`
+	MeetingAddress *string    `json:"meeting_address" db:"meeting_address"`
+	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+}
+
+// Program representa el contenedor principal de un plan de enseñanza.
+type Program struct {
+	ID             string    `json:"id" db:"id"`
+	OrganizationID string    `json:"organization_id" db:"organization_id"`
+	Title          string    `json:"title" db:"title"`
+	Description    *string   `json:"description" db:"description"`
+	OrderIndex     int       `json:"order_index" db:"order_index"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// CreateProgramRequest DTO para crear un programa
+type CreateProgramRequest struct {
+	Title       string  `json:"title" binding:"required"`
+	Description *string `json:"description"`
+	OrderIndex  int     `json:"order_index"`
+}
+
+// Study representa un módulo de aprendizaje dentro de un Programa.
+type Study struct {
+	ID          string    `json:"id" db:"id"`
+	ProgramID   string    `json:"program_id" db:"program_id"`
+	Title       string    `json:"title" db:"title"`
+	Description *string   `json:"description" db:"description"`
+	OrderIndex  int       `json:"order_index" db:"order_index"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+}
+
+type CreateStudyRequest struct {
+	ProgramID   string  `json:"program_id" binding:"required"`
+	Title       string  `json:"title" binding:"required"`
+	Description *string `json:"description"`
+	OrderIndex  int     `json:"order_index"`
+}
+
+// Pericope representa una lección específica con versículos base.
+type Pericope struct {
+	ID         string    `json:"id" db:"id"`
+	StudyID    string    `json:"study_id" db:"study_id"`
+	Title      string    `json:"title" db:"title"`
+	Context    *string   `json:"context" db:"context"`
+	OrderIndex int       `json:"order_index" db:"order_index"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+}
+
+type CreatePericopeRequest struct {
+	StudyID    string  `json:"study_id" binding:"required"`
+	Title      string  `json:"title" binding:"required"`
+	Context    *string `json:"context"`
+	OrderIndex int     `json:"order_index"`
+}
+
+// Verse representa la referencia bíblica de una perícopa.
+type Verse struct {
+	ID         string    `json:"id" db:"id"`
+	PericopeID string    `json:"pericope_id" db:"pericope_id"`
+	Reference  string    `json:"reference" db:"reference"`
+	Text       string    `json:"text" db:"text"`
+	OrderIndex int       `json:"order_index" db:"order_index"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+}
+
+type CreateVerseRequest struct {
+	PericopeID string `json:"pericope_id" binding:"required"`
+	Reference  string `json:"reference" binding:"required"`
+	Text       string `json:"text" binding:"required"`
+	OrderIndex int    `json:"order_index"`
+}
+
+// CreateGroupRequest DTO para crear un Grupo
+type CreateGroupRequest struct {
+	Name             string  `json:"name" binding:"required"`
+	LEDUserID        string  `json:"led_user_id" binding:"required"`
+	ApoyoUserID      *string `json:"apoyo_user_id"`
+	ProgramID        *string `json:"program_id"`
+	StudyID          *string `json:"study_id"`
+	MeetingAddress   *string `json:"meeting_address"`
+	MeetingDayOfWeek *int    `json:"meeting_day_of_week"`
+	MeetingTime      *string `json:"meeting_time"`
+}
+
+// CreateSessionRequest DTO para registrar una sesión
+type CreateSessionRequest struct {
+	GroupID        string `json:"group_id" binding:"required"`
+	PericopeID     string `json:"pericope_id" binding:"required"`
+	ScheduledAt    string `json:"scheduled_at" binding:"required"` // ISO860String time.Time
+	MeetingAddress *string `json:"meeting_address"`
+}

@@ -1,0 +1,132 @@
+{
+  "project": "semillapp_backend",
+  "description": "API REST en Go para la gestión de reuniones de aprendizaje y sincronización",
+  "rules": {
+    "one_feature_at_a_time": true,
+    "require_tests_to_close": true,
+    "require_approved_spec_to_implement": true,
+    "valid_status": [
+      "pending",
+      "spec_ready",
+      "in_progress",
+      "done",
+      "blocked"
+    ],
+    "sdd_required_when": "feature has \"sdd\": true"
+  },
+  "features": [
+    {
+      "id": 1,
+      "name": "local_storage_offline_first",
+      "title": "Almacenamiento local y modo offline",
+      "description": "Capa de persistencia offline-first usando Hive o SQLite. Guarda grupos, sesiones, notas y asistencia localmente. Permite operar sin conexión durante toda la sesión activa. Indica al usuario el estado offline con un banner discreto.",
+      "acceptance": [
+        "Existe lib/data/local_storage.dart con métodos genéricos save<T>(), load<T>() y delete(key)",
+        "save() es atómico: escribe a clave temporal primero y renombra al confirmar",
+        "load() devuelve null sin lanzar excepción si la clave no existe",
+        "El estado offline se detecta mediante connectivity_plus y se expone como Stream<bool>",
+        "test/data/local_storage_test.dart cubre: guardar, cargar, sobreescribir y ausencia de clave",
+        "La app inicia y muestra datos guardados localmente sin ninguna solicitud de red"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 2,
+      "name": "db_supabase_core",
+      "title": "Capa de Persistencia Core (PostgreSQL / Supabase)",
+      "description": "Definición de modelos de dominio puros (Domain) y configuración de adaptadores de infraestructura para PostgreSQL usando pgx o database/sql. Incluye esquema base ERD y control de RLS.",
+      "acceptance": [
+        "Existe inicialización de conexión SQL en internal/storage/postgres.go",
+        "Están definidos los structs inmutables en internal/domain para todas las entidades requeridas",
+        "Se incluyen variables de error de dominio (ErrNotFound, ErrUnauthorized, etc.)",
+        "Pruebas unitarias/integración de los repositorios usan base de datos de test"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 3,
+      "name": "orgs_members_api",
+      "title": "API de Organizaciones y Miembros",
+      "description": "Endpoints HTTP para gestión de Multi-tenancy, Organizaciones, Usuarios y roles en la tabla de miembros.",
+      "acceptance": [
+        "Existen Handlers HTTP en internal/ports/http/ para rutas /organizations y /users",
+        "El middleware valida tokens JWT y extrae el organization_id de auth.uid()",
+        "El endpoint GET /organizations/{id} devuelve 200 OK con el struct",
+        "Pruebas con httptest.NewRecorder() validan acceso autorizado y denegado (401/403)",
+        "Anotaciones de Swagger compilan correctamente para estos endpoints"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 4,
+      "name": "content_hierarchy_api",
+      "title": "API de Jerarquía de Contenido Bíblico",
+      "description": "Endpoints HTTP para Programas, Estudios, Perícopas, Versículos y Anotaciones. Administra el contenido global de la organización.",
+      "acceptance": [
+        "Existen Handlers para /programs, /studies, /pericopes, /verses",
+        "Las rutas validan organization_id inyectado por middleware",
+        "Se cubren operaciones CRUD con validaciones de entrada en payloads JSON",
+        "Anotaciones Swagger presentes y pruebas de integración 100% en _test.go"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 5,
+      "name": "groups_participants_api",
+      "title": "API de Grupos y Participantes",
+      "description": "Endpoints HTTP para gestionar los grupos de discipulado y sus participantes asignados.",
+      "acceptance": [
+        "Existen Handlers para crear y obtener grupos (/groups) y asignarles participantes (/participants)",
+        "Validación estricta de roles: solo Admin o roles superiores pueden crear grupos",
+        "Se implementa soft-delete para la desactivación",
+        "Anotaciones Swagger presentes y pruebas de integración en verde"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 6,
+      "name": "sessions_tracking_api",
+      "title": "API de Seguimiento de Sesiones",
+      "description": "Endpoints para arrancar/cerrar sesiones, registrar asistencia, guardar notas y follow-ups con timer de 24h.",
+      "acceptance": [
+        "Existen Handlers en /groups/{id}/sessions para gestión del ciclo de vida de sesiones",
+        "El registro masivo de asistencia retorna 201 Created",
+        "El endpoint de follow-up rechaza peticiones 403 Forbidden si la sesión cerró hace >24h",
+        "Anotaciones Swagger presentes y pruebas de integración en verde"
+      ],
+      "status": "pending",
+      "sdd": true
+    },
+    {
+      "id": 7,
+      "name": "sync_outbox_api",
+      "title": "API de Sincronización Offline (Outbox)",
+      "description": "Endpoints de push/pull para sincronizar transacciones offline provenientes de la app móvil en formato FIFO.",
+      "acceptance": [
+        "Existen Handlers /sync/push y /sync/pull",
+        "El endpoint push acepta batch de payloads JSON y los encola ordenadamente",
+        "Se documenta Swagger y se testea respuesta 200 OK con array de errores si alguna falla aislada ocurre"
+      ],
+      "status": "pending",
+      "sdd": true
+    },
+    {
+      "id": 8,
+      "name": "subscriptions_billing_api",
+      "title": "API de Suscripciones y Facturación",
+      "description": "Gestión exclusiva de Super Admins para controlar planes, facturas y límites organizacionales.",
+      "acceptance": [
+        "Existen Handlers para /subscriptions e /invoices protegidos exclusivamente para Super Admins",
+        "Validación estricta de planes activos en repositorios globales",
+        "Anotaciones Swagger presentes y pruebas de integración en verde"
+      ],
+      "status": "pending",
+      "sdd": true
+    }
+  ]
+}
