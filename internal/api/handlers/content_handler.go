@@ -89,7 +89,7 @@ func (h *ContentHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {array} domain.Program
 // @Failure 401 {object} utils.ErrorResponse
 // @Security BearerAuth
-// @Router /api/v1/programs/by-user/{user_id} [get]
+// @Router /api/v1/users/{user_id}/programs [get]
 func (h *ContentHandler) ListProgramsByUserRole(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
 	if !ok || orgID == "" {
@@ -215,4 +215,39 @@ func (h *ContentHandler) CreateVerse(w http.ResponseWriter, r *http.Request) {
 	}
 
 	utils.RespondJSON(w, http.StatusCreated, verse)
+}
+
+// ListStudies lista todos los estudios de un programa.
+// @Summary Listar Estudios por Programa
+// @Description Retorna todos los estudios del programa especificado vinculados a la organización del usuario
+// @Tags content
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param program_id path string true "ID del Programa"
+// @Success 200 {array} domain.Study
+// @Failure 400 {object} utils.ErrorResponse
+// @Failure 401 {object} utils.ErrorResponse
+// @Failure 500 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/programs/{program_id}/studies [get]
+func (h *ContentHandler) ListStudies(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	programID := r.PathValue("program_id")
+	if programID == "" {
+		utils.RespondError(w, http.StatusBadRequest, "Missing program_id parameter")
+		return
+	}
+
+	studies, err := h.service.ListStudiesByProgram(r.Context(), orgID, programID)
+	if err != nil {
+		utils.RespondError(w, http.StatusInternalServerError, "Failed to fetch studies")
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusOK, studies)
 }

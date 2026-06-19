@@ -294,6 +294,13 @@ definitions:
       user_name:
         type: string
     type: object
+  domain.UserSummary:
+    properties:
+      full_name:
+        type: string
+      id:
+        type: string
+    type: object
   domain.Verse:
     properties:
       created_at:
@@ -361,12 +368,17 @@ paths:
       - Auth
   /api/v1/groups:
     get:
-      description: Retorna todos los grupos de la organización inyectada en el contexto
+      description: Retorna todos los grupos de la organización activa, opcionalmente
+        filtrados por líder (led_user_id)
       parameters:
       - description: ID de la Organización
         in: header
         name: X-Organization-ID
         required: true
+        type: string
+      - description: ID del Líder para filtrar los grupos
+        in: query
+        name: led_user_id
         type: string
       produces:
       - application/json
@@ -377,6 +389,10 @@ paths:
             items:
               $ref: '#/definitions/domain.Group'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
@@ -590,19 +606,19 @@ paths:
       summary: Crear Programa
       tags:
       - content
-  /api/v1/programs/by-user/{user_id}:
+  /api/v1/programs/{program_id}/studies:
     get:
-      description: Retorna todos los programas de los grupos donde el usuario especificado
-        es líder o apoyo
+      description: Retorna todos los estudios del programa especificado vinculados
+        a la organización del usuario
       parameters:
       - description: ID de la Organización
         in: header
         name: X-Organization-ID
         required: true
         type: string
-      - description: ID del Usuario
+      - description: ID del Programa
         in: path
-        name: user_id
+        name: program_id
         required: true
         type: string
       produces:
@@ -612,15 +628,23 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/domain.Program'
+              $ref: '#/definitions/domain.Study'
             type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
             $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Listar Programas por Rol
+      summary: Listar Estudios por Programa
       tags:
       - content
   /api/v1/sessions/{id}/attendances:
@@ -741,6 +765,35 @@ paths:
       tags:
       - content
   /api/v1/users:
+    get:
+      description: Retorna la lista de usuarios (ID y nombre completo) pertenecientes
+        a la organización activa
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.UserSummary'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      summary: Listar Usuarios por Organización
+      tags:
+      - users
     post:
       consumes:
       - application/json
@@ -797,6 +850,39 @@ paths:
       summary: Obtener Usuario
       tags:
       - users
+  /api/v1/users/{user_id}/programs:
+    get:
+      description: Retorna todos los programas de los grupos donde el usuario especificado
+        es líder o apoyo
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: ID del Usuario
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Program'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Listar Programas por Rol
+      tags:
+      - content
   /api/v1/verses:
     post:
       consumes:

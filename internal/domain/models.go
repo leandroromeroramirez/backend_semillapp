@@ -47,6 +47,12 @@ type CreateUserResponse struct {
 	FullName       string `json:"full_name"`
 }
 
+// UserSummary representa una versión simplificada de un usuario para listados.
+type UserSummary struct {
+	ID       string `json:"id" db:"id"`
+	FullName string `json:"full_name" db:"full_name"`
+}
+
 // Group representa el grupo de discipulado.
 type Group struct {
 	ID                string    `json:"id" db:"id"`

@@ -53,11 +53,13 @@ func (h *GroupHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
 
 // ListGroups lista todos los grupos activos de la organización.
 // @Summary Listar Grupos
-// @Description Retorna todos los grupos de la organización inyectada en el contexto
+// @Description Retorna todos los grupos de la organización activa, opcionalmente filtrados por líder (led_user_id)
 // @Tags groups
 // @Produce json
 // @Param X-Organization-ID header string true "ID de la Organización"
+// @Param led_user_id query string false "ID del Líder para filtrar los grupos"
 // @Success 200 {array} domain.Group
+// @Failure 400 {object} utils.ErrorResponse
 // @Failure 401 {object} utils.ErrorResponse
 // @Router /api/v1/groups [get]
 func (h *GroupHandler) ListGroups(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +69,9 @@ func (h *GroupHandler) ListGroups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	groups, err := h.service.ListGroups(r.Context(), orgID)
+	ledUserID := r.URL.Query().Get("led_user_id")
+
+	groups, err := h.service.ListGroups(r.Context(), orgID, ledUserID)
 	if err != nil {
 		utils.RespondError(w, http.StatusInternalServerError, "Failed to fetch groups")
 		return

@@ -12,6 +12,7 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id string) (*domain.User, error)
 	GetByUserName(ctx context.Context, userName string) (*domain.User, error)
 	Create(ctx context.Context, user *domain.User) error
+	ListByOrganization(ctx context.Context, orgID string) ([]domain.UserSummary, error)
 }
 
 // userRepository implementa UserRepository
@@ -108,4 +109,37 @@ func (r *userRepository) Create(ctx context.Context, user *domain.User) error {
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (r *userRepository) ListByOrganization(ctx context.Context, orgID string) ([]domain.UserSummary, error) {
+	if r.db == nil {
+		// Mock Mode
+		return []domain.UserSummary{
+			{ID: "mock-user-1", FullName: "Leandro Romero"},
+			{ID: "mock-user-2", FullName: "Test User"},
+		}, nil
+	}
+
+	query := `
+		SELECT id, full_name
+		FROM users
+		WHERE organization_id = $1
+		ORDER BY full_name ASC
+	`
+	rows, err := r.db.Query(ctx, query, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []domain.UserSummary
+	for rows.Next() {
+		var u domain.UserSummary
+		if err := rows.Scan(&u.ID, &u.FullName); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+
+	return users, nil
 }

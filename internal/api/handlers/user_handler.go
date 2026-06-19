@@ -88,3 +88,33 @@ func (h *UserHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	utils.RespondJSON(w, http.StatusOK, user)
 }
+
+// ListByOrganization maneja el listado de usuarios de una organización
+// @Summary Listar Usuarios por Organización
+// @Description Retorna la lista de usuarios (ID y nombre completo) pertenecientes a la organización activa
+// @Tags users
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Success 200 {array} domain.UserSummary
+// @Failure 401 {object} utils.ErrorResponse
+// @Failure 500 {object} utils.ErrorResponse
+// @Router /api/v1/users [get]
+func (h *UserHandler) ListByOrganization(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	users, err := h.service.ListByOrganization(r.Context(), orgID)
+	if err != nil {
+		utils.RespondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if users == nil {
+		users = []domain.UserSummary{}
+	}
+
+	utils.RespondJSON(w, http.StatusOK, users)
+}

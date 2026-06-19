@@ -13,6 +13,7 @@ type ContentService interface {
 	ListPrograms(ctx context.Context, orgID string) ([]domain.Program, error)
 	ListProgramsByUserRole(ctx context.Context, orgID string, userID string) ([]domain.Program, error)
 	CreateStudy(ctx context.Context, req *domain.CreateStudyRequest) (*domain.Study, error)
+	ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error)
 	CreatePericope(ctx context.Context, req *domain.CreatePericopeRequest) (*domain.Pericope, error)
 	CreateVerse(ctx context.Context, req *domain.CreateVerseRequest) (*domain.Verse, error)
 }
@@ -81,4 +82,14 @@ func (s *contentService) CreateVerse(ctx context.Context, req *domain.CreateVers
 		return nil, errors.New("text is required")
 	}
 	return s.repo.CreateVerse(ctx, req)
+}
+
+func (s *contentService) ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error) {
+	if orgID == "" {
+		return nil, errors.New("organization_id is required")
+	}
+	if programID == "" {
+		return nil, errors.New("program_id is required")
+	}
+	return s.repo.ListStudiesByProgram(ctx, orgID, programID)
 }

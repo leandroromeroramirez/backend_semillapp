@@ -9,7 +9,7 @@ import (
 
 type GroupRepository interface {
 	CreateGroup(ctx context.Context, orgID string, req *domain.CreateGroupRequest) (*domain.Group, error)
-	ListGroups(ctx context.Context, orgID string) ([]domain.Group, error)
+	ListGroups(ctx context.Context, orgID string, ledUserID string) ([]domain.Group, error)
 }
 
 type groupRepository struct {
@@ -57,13 +57,49 @@ func (r *groupRepository) CreateGroup(ctx context.Context, orgID string, p *doma
 	return grp, nil
 }
 
-func (r *groupRepository) ListGroups(ctx context.Context, orgID string) ([]domain.Group, error) {
+func (r *groupRepository) ListGroups(ctx context.Context, orgID string, ledUserID string) ([]domain.Group, error) {
 	if r.db == nil {
-		return []domain.Group{}, nil
+		// Mock Mode
+		mockGroups := []domain.Group{
+			{
+				ID:             "mock-group-1",
+				OrganizationID: orgID,
+				Name:           "Grupo A",
+				LEDUserID:      "led-1",
+				IsActive:       true,
+			},
+			{
+				ID:             "mock-group-2",
+				OrganizationID: orgID,
+				Name:           "Grupo B",
+				LEDUserID:      "led-2",
+				IsActive:       true,
+			},
+		}
+		if ledUserID != "" {
+			var filtered []domain.Group
+			for _, g := range mockGroups {
+				if g.LEDUserID == ledUserID {
+					filtered = append(filtered, g)
+				}
+			}
+			return filtered, nil
+		}
+		return mockGroups, nil
 	}
 
-	query := `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND is_active = true ORDER BY created_at DESC`
-	rows, err := r.db.Query(ctx, query, orgID)
+	var query string
+	var args []interface{}
+
+	if ledUserID != "" {
+		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND led_user_id = $2 AND is_active = true ORDER BY created_at DESC`
+		args = []interface{}{orgID, ledUserID}
+	} else {
+		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND is_active = true ORDER BY created_at DESC`
+		args = []interface{}{orgID}
+	}
+
+	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

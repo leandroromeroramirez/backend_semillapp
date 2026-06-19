@@ -11,6 +11,7 @@ import (
 type UserService interface {
 	GetUser(ctx context.Context, id string) (*domain.User, error)
 	CreateUser(ctx context.Context, user *domain.User) error
+	ListByOrganization(ctx context.Context, orgID string) ([]domain.UserSummary, error)
 }
 
 type userService struct {
@@ -31,4 +32,11 @@ func (s *userService) GetUser(ctx context.Context, id string) (*domain.User, err
 func (s *userService) CreateUser(ctx context.Context, user *domain.User) error {
 	// Aquí aplicaríamos lógica de negocio (ej. hashear contraseña, validar email)
 	return s.repo.Create(ctx, user)
+}
+
+func (s *userService) ListByOrganization(ctx context.Context, orgID string) ([]domain.UserSummary, error) {
+	if orgID == "" {
+		return nil, domain.ErrUnauthorized
+	}
+	return s.repo.ListByOrganization(ctx, orgID)
 }

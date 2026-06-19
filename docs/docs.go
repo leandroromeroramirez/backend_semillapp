@@ -69,7 +69,7 @@ const docTemplate = `{
         },
         "/api/v1/groups": {
             "get": {
-                "description": "Retorna todos los grupos de la organización inyectada en el contexto",
+                "description": "Retorna todos los grupos de la organización activa, opcionalmente filtrados por líder (led_user_id)",
                 "produces": [
                     "application/json"
                 ],
@@ -84,6 +84,12 @@ const docTemplate = `{
                         "name": "X-Organization-ID",
                         "in": "header",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID del Líder para filtrar los grupos",
+                        "name": "led_user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -94,6 +100,12 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/domain.Group"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
                         }
                     },
                     "401": {
@@ -423,21 +435,21 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/programs/by-user/{user_id}": {
+        "/api/v1/programs/{program_id}/studies": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retorna todos los programas de los grupos donde el usuario especificado es líder o apoyo",
+                "description": "Retorna todos los estudios del programa especificado vinculados a la organización del usuario",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "content"
                 ],
-                "summary": "Listar Programas por Rol",
+                "summary": "Listar Estudios por Programa",
                 "parameters": [
                     {
                         "type": "string",
@@ -448,8 +460,8 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "ID del Usuario",
-                        "name": "user_id",
+                        "description": "ID del Programa",
+                        "name": "program_id",
                         "in": "path",
                         "required": true
                     }
@@ -460,12 +472,24 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/domain.Program"
+                                "$ref": "#/definitions/domain.Study"
                             }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/utils.ErrorResponse"
                         }
@@ -652,6 +676,48 @@ const docTemplate = `{
             }
         },
         "/api/v1/users": {
+            "get": {
+                "description": "Retorna la lista de usuarios (ID y nombre completo) pertenecientes a la organización activa",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Listar Usuarios por Organización",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID de la Organización",
+                        "name": "X-Organization-ID",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.UserSummary"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "post": {
                 "description": "Registra un nuevo usuario en la plataforma",
                 "consumes": [
@@ -731,6 +797,56 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{user_id}/programs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Retorna todos los programas de los grupos donde el usuario especificado es líder o apoyo",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "content"
+                ],
+                "summary": "Listar Programas por Rol",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID de la Organización",
+                        "name": "X-Organization-ID",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID del Usuario",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.Program"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/utils.ErrorResponse"
                         }
@@ -1239,6 +1355,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.UserSummary": {
+            "type": "object",
+            "properties": {
+                "full_name": {
+                    "type": "string"
+                },
+                "id": {
                     "type": "string"
                 }
             }

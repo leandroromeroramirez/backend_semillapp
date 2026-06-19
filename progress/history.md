@@ -164,6 +164,49 @@
 - **Documentación (Swagger):** Se regeneró la especificación de Swagger (`docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml`) utilizando `go run github.com/swaggo/swag/cmd/swag@latest` para incluir el nuevo endpoint.
 - **Pruebas:** Se implementó `TestContentHandler_CreateVerse` en `content_handler_test.go` verificando que la creación en modo mock retorne `201 Created` y los campos serializados correspondientes. Toda la suite de pruebas del backend pasa en verde (`go test -v -race ./...`).
 
+### [IMPL_AGNT_EVNT] — Implementación de Listar Estudios por Programa
+- **Fecha de Ejecución:** 2026-06-19
+# Implementación: Listar Estudios por Programa (GET /programs/{program_id}/studies)
+
+## Trazabilidad
+- **Persistencia (SQL):** Se implementó `ListStudiesByProgram` en `ContentRepository` filtrando por `program_id` y por el ID de organización `organization_id` del tenant mediante un JOIN de seguridad con la tabla `programs`.
+- **Capa HTTP y Rutas:** Se implementó el handler `ListStudies` en `ContentHandler` y se registró la ruta `GET /api/v1/programs/{program_id}/studies` protegida con `AuthMiddleware` y `TenantMiddleware`.
+- **Resolución de Colisión en Go Router:** Se identificó una colisión entre el patrón de comodines de `/api/v1/programs/by-user/{user_id}` y `/api/v1/programs/{program_id}/studies`. Se resolvió moviendo el endpoint de programas por usuario a `GET /api/v1/users/{user_id}/programs`, permitiendo mantener la ruta de estudios limpia y original.
+- **Pruebas:** Se implementó la prueba unitaria `TestContentHandler_ListStudies` en `content_handler_test.go` verificando que retorne HTTP 200 y el arreglo en modo mock. La suite de pruebas del backend pasa en verde (`go test -v -race ./...`).
 
 
 
+
+
+### [IMPL_AGNT_EVNT] — Implementación de Listar Usuarios por Organización
+- **Fecha de Ejecución:** 2026-06-19
+# Implementación: Listar Usuarios por Organización (GET /api/v1/users)
+
+## Trazabilidad
+- **Modelos:** Se creó el struct `UserSummary` en `internal/domain/models.go` conteniendo únicamente `id` y `full_name`.
+- **Persistencia (SQL):** Se implementó `ListByOrganization` en `UserRepository` filtrando por `organization_id` con soporte tanto para base de datos PostgreSQL real como para simulación (Mock Mode).
+- **Servicios:** Se agregó `ListByOrganization` en `UserService` con validación de ID de organización.
+- **Capa HTTP y Rutas:** Se implementó el handler `ListByOrganization` en `UserHandler` que lee la organización inyectada por el middleware y responde con formato JSON. Se registró bajo la ruta protegida `GET /api/v1/users` con `AuthMiddleware` y `TenantMiddleware`.
+- **Pruebas:** Se crearon pruebas unitarias en `internal/api/handlers/user_handler_test.go` (`TestUserHandler_ListByOrganization_Success` y `TestUserHandler_ListByOrganization_Unauthorized`) pasando al 100% en la suite global.
+- **Documentación (Swagger):** Se regeneró la documentación Swagger (`docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml`) integrando el nuevo endpoint.
+
+### [IMPL_AGNT_EVNT] — Modificación de Listar Grupos con Filtro (GET /api/v1/groups)
+- **Fecha de Ejecución:** 2026-06-19
+# Implementación: Modificación de Listar Grupos con Filtro por Líder y Organización
+
+## Trazabilidad
+- **Middleware**: Se actualizó `TenantMiddleware` en `internal/api/middleware/tenant.go` para permitir recibir el ID de organización opcionalmente desde los parámetros de consulta (`organization_id` o `org_id`) si no está presente en la cabecera `X-Organization-ID`.
+- **Persistencia (SQL)**: Se actualizó `ListGroups` en `GroupRepository` para aceptar un parámetro `ledUserID` (opcional). Si se provee, la consulta SQL filtra los registros donde `led_user_id = $2`. También se actualizó el Mock Mode para soportar este filtro en memoria.
+- **Servicios**: Se actualizó la interfaz `GroupService` y su struct de implementación para pasar el parámetro `ledUserID` a la persistencia.
+- **Capa HTTP y Rutas**: Se modificó `ListGroups` en `GroupHandler` para leer el parámetro de consulta `led_user_id` y pasarlo al servicio. Se agregaron anotaciones Swagger correspondientes.
+- **Pruebas**: Se actualizó el archivo `group_handler_test.go` para verificar el listado completo y la filtración correcta cuando se provee un `led_user_id` de forma simulada.
+- **Documentación (Swagger)**: Se regeneró la especificación Swagger (`docs.go`, `swagger.json`, `swagger.yaml`).
+
+### [IMPL_AGNT_EVNT] — Ajuste de Filtros en Listar Grupos
+- **Fecha de Ejecución:** 2026-06-19
+# Implementación: Reversión de Parámetro de Consulta de Organización y Restricción de Filtros
+
+## Trazabilidad
+- **Middleware**: Se revirtió el cambio en `TenantMiddleware` en `internal/api/middleware/tenant.go`. La organización ahora se requiere y se extrae únicamente de la cabecera `X-Organization-ID` (`400 Se requiere X-Organization-ID` si está ausente).
+- **Capa HTTP y Rutas**: Se eliminó el parámetro de consulta `organization_id` en las anotaciones Swagger del handler `ListGroups` en `GroupHandler`. Los parámetros documentados oficiales ahora son la cabecera obligatoria `X-Organization-ID` y el parámetro de consulta opcional `led_user_id`.
+- **Documentación (Swagger)**: Se regeneró la especificación Swagger (`docs.go`, `swagger.json`, `swagger.yaml`).

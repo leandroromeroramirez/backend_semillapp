@@ -10,7 +10,7 @@ import (
 
 type GroupService interface {
 	CreateGroup(ctx context.Context, orgID string, req *domain.CreateGroupRequest) (*domain.Group, error)
-	ListGroups(ctx context.Context, orgID string) ([]domain.Group, error)
+	ListGroups(ctx context.Context, orgID string, ledUserID string) ([]domain.Group, error)
 }
 
 type groupService struct {
@@ -39,9 +39,9 @@ func (s *groupService) CreateGroup(ctx context.Context, orgID string, req *domai
 	return s.repo.CreateGroup(ctx, orgID, req)
 }
 
-func (s *groupService) ListGroups(ctx context.Context, orgID string) ([]domain.Group, error) {
+func (s *groupService) ListGroups(ctx context.Context, orgID string, ledUserID string) ([]domain.Group, error) {
 	if orgID == "" {
 		return nil, errors.New("organization_id is required")
 	}
-	return s.repo.ListGroups(ctx, orgID)
+	return s.repo.ListGroups(ctx, orgID, ledUserID)
 }

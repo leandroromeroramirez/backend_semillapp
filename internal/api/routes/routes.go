@@ -68,8 +68,14 @@ func SetupRouter(db *pgxpool.Pool) *http.ServeMux {
 	protectedListPrograms := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListPrograms)))
 	mux.Handle("GET /api/v1/programs", protectedListPrograms)
 
+	protectedListStudies := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListStudies)))
+	mux.Handle("GET /api/v1/programs/{program_id}/studies", protectedListStudies)
+
 	protectedListProgramsByUser := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListProgramsByUserRole)))
-	mux.Handle("GET /api/v1/programs/by-user/{user_id}", protectedListProgramsByUser)
+	mux.Handle("GET /api/v1/users/{user_id}/programs", protectedListProgramsByUser)
+
+	protectedListUsers := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(userHandler.ListByOrganization)))
+	mux.Handle("GET /api/v1/users", protectedListUsers)
 
 	protectedCreateGroup := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(groupHandler.CreateGroup)))
 	mux.Handle("POST /api/v1/groups", protectedCreateGroup)

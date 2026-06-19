@@ -12,6 +12,7 @@ type ContentRepository interface {
 	ListPrograms(ctx context.Context, orgID string) ([]domain.Program, error)
 	ListProgramsByUserRole(ctx context.Context, orgID string, userID string) ([]domain.Program, error)
 	CreateStudy(ctx context.Context, s *domain.CreateStudyRequest) (*domain.Study, error)
+	ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error)
 	CreatePericope(ctx context.Context, p *domain.CreatePericopeRequest) (*domain.Pericope, error)
 	CreateVerse(ctx context.Context, v *domain.CreateVerseRequest) (*domain.Verse, error)
 }
@@ -207,4 +208,44 @@ func (r *contentRepository) CreateVerse(ctx context.Context, v *domain.CreateVer
 	}
 
 	return verse, nil
+}
+
+func (r *contentRepository) ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error) {
+	if r.db == nil {
+		// Mock Mode
+		return []domain.Study{
+			{
+				ID:          "mock-study-id",
+				ProgramID:   programID,
+				Title:       "Mock Study",
+				Description: nil,
+				OrderIndex:  1,
+			},
+		}, nil
+	}
+
+	query := `
+		SELECT s.id, s.program_id, s.title, s.description, s.order_index, s.created_at, s.updated_at
+		FROM studies s
+		JOIN programs p ON s.program_id = p.id
+		WHERE s.program_id = $1 AND p.organization_id = $2
+		ORDER BY s.order_index ASC
+	`
+	rows, err := r.db.Query(ctx, query, programID, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var studies []domain.Study
+	for rows.Next() {
+		var s domain.Study
+		err := rows.Scan(&s.ID, &s.ProgramID, &s.Title, &s.Description, &s.OrderIndex, &s.CreatedAt, &s.UpdatedAt)
+		if err != nil {
+			return nil, err
+		}
+		studies = append(studies, s)
+	}
+
+	return studies, nil
 }

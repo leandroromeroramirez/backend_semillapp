@@ -185,3 +185,38 @@ func TestContentHandler_CreateVerse(t *testing.T) {
 		t.Errorf("Expected pericope ID 'mock-pericope-id', got '%s'", v.PericopeID)
 	}
 }
+
+func TestContentHandler_ListStudies(t *testing.T) {
+	repo := repository.NewContentRepository(nil) // nil activa Mock Mode
+	svc := service.NewContentService(repo)
+	handler := NewContentHandler(svc)
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/v1/programs/mock-program-id/studies", nil)
+
+	// Inyectar contexto
+	ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+	req = req.WithContext(ctx)
+
+	// Simular parámetro de ruta program_id en Go 1.22+
+	req.SetPathValue("program_id", "mock-program-id")
+
+	rr := httptest.NewRecorder()
+	handler.ListStudies(rr, req)
+
+	if status := rr.Code; status != http.StatusOK {
+		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusOK)
+	}
+
+	var studies []domain.Study
+	if err := json.NewDecoder(rr.Body).Decode(&studies); err != nil {
+		t.Fatalf("Failed to decode response: %v", err)
+	}
+
+	if len(studies) == 0 {
+		t.Errorf("Expected at least 1 study in mock mode, got 0")
+	}
+
+	if studies[0].ProgramID != "mock-program-id" {
+		t.Errorf("Expected study ProgramID 'mock-program-id', got '%s'", studies[0].ProgramID)
+	}
+}
