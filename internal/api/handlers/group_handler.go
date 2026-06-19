@@ -23,6 +23,7 @@ func NewGroupHandler(s service.GroupService) *GroupHandler {
 // @Tags groups
 // @Accept json
 // @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
 // @Param group body domain.CreateGroupRequest true "Datos del Grupo"
 // @Success 201 {object} domain.Group
 // @Failure 400 {object} utils.ErrorResponse
@@ -55,6 +56,7 @@ func (h *GroupHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
 // @Description Retorna todos los grupos de la organización inyectada en el contexto
 // @Tags groups
 // @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
 // @Success 200 {array} domain.Group
 // @Failure 401 {object} utils.ErrorResponse
 // @Router /api/v1/groups [get]

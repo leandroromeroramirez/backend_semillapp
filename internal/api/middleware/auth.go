@@ -15,13 +15,15 @@ import (
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
-		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		if authHeader == "" {
 			utils.RespondError(w, http.StatusUnauthorized, "Token ausente o inválido")
 			return
 		}
 
-		// Simulamos extracción del token: Bearer <uuid>
+		// Simulamos extracción del token: Bearer <uuid> o simplemente <uuid>
 		token := strings.TrimPrefix(authHeader, "Bearer ")
+		token = strings.TrimSpace(token)
+
 		if token == "" {
 			utils.RespondError(w, http.StatusUnauthorized, "Token inválido")
 			return

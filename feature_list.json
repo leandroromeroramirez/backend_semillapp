@@ -99,7 +99,7 @@
         "El endpoint de follow-up rechaza peticiones 403 Forbidden si la sesión cerró hace >24h",
         "Anotaciones Swagger presentes y pruebas de integración en verde"
       ],
-      "status": "pending",
+      "status": "done",
       "sdd": true
     },
     {
@@ -126,6 +126,47 @@
         "Anotaciones Swagger presentes y pruebas de integración en verde"
       ],
       "status": "pending",
+      "sdd": true
+    },
+    {
+      "id": 9,
+      "name": "auth_login_api",
+      "title": "API de Autenticación de Acceso",
+      "description": "Endpoints para gestionar el login de la aplicación por medio de usuario y contraseña.",
+      "acceptance": [
+        "Existen Handlers para /auth/login",
+        "Validación de credenciales con Supabase Auth o lógica de base de datos",
+        "Retorna token JWT válido en el inicio de sesión exitoso",
+        "Anotaciones Swagger presentes y pruebas unitarias/integración en verde"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 10,
+      "name": "auth_credentials_schema",
+      "title": "Esquema de Credenciales de Usuario",
+      "description": "Asociar explícitamente contraseñas y correos electrónicos a los usuarios en la base de datos para permitir login sin depender de proveedores externos.",
+      "acceptance": [
+        "El esquema de BD permite guardar email y contraseña para cada usuario",
+        "El modelo User de Go refleja estos campos o se crea un modelo UserCredentials",
+        "Existe un script de migración SQL para alterar la estructura de usuarios actual"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 11,
+      "name": "create_organization_api",
+      "title": "API para Crear Organización",
+      "description": "Endpoint POST para la creación de una nueva organización multi-tenant en el sistema.",
+      "acceptance": [
+        "Existe Handler HTTP para POST /organizations",
+        "El payload valida correctamente los campos obligatorios",
+        "El servicio inserta la organización y asigna al creador como super_admin",
+        "Anotaciones Swagger presentes y pruebas de integración verificadas"
+      ],
+      "status": "done",
       "sdd": true
     }
   ]

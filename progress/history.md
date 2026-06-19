@@ -70,3 +70,100 @@
 - **Backend Layers:** `GroupRepository`, `GroupService` y `GroupHandler` implementados con validaciones y manejo de contextos para extraer la organización a partir de la inyección de middleware.
 - **Rutas y Endpoint:** Se expusieron `POST /api/v1/groups` y `GET /api/v1/groups` (como representantes del módulo), los cuales operan protegidos por la cadena `AuthMiddleware` y `TenantMiddleware`.
 - **Pruebas:** Los tests unitarios comprueban el correcto comportamiento de inyección simulada. Todos los tests y la compilación global resultaron exitosos.
+
+### [IMPL_AGNT_EVNT] — Implementación attendances_evaluations_api
+- **Fecha de Ejecución:** 2026-05-16
+# Implementación: attendances_evaluations_api
+
+## Trazabilidad
+- **Persistencia Segura:** Se creó y ejecutó el script `004_attendances_evaluations.sql`. Mediante comprobaciones compuestas `JOIN` en la cláusula de la política RLS, nos aseguramos de que solo los miembros de la misma organización dueña de la "Sesión" puedan leer/insertar datos en `attendances` y `evaluations`.
+- **Backend Layers:** `InteractionRepository`, `InteractionService` e `InteractionHandler` se implementaron exitosamente. 
+- **Validaciones:** Se forzó a nivel de capa de Servicio la comprobación para que la propiedad `status` solo pueda ser `present`, `absent`, o `late`. Asimismo, el `rating` de evaluaciones se restringió a enteros de `1` a `5`.
+- **Rutas:** Los endpoints utilizan el nuevo enrutamiento nativo de Go 1.22 (`POST /api/v1/sessions/{id}/attendances` y `POST /api/v1/sessions/{id}/evaluations`). Todo fue embebido dentro del blindaje del `TenantMiddleware`.
+- **Documentación:** Swagger fue recalibrado y actualizado (`swag init`) para integrar y autocompletar la nueva API.
+- **Pruebas:** Los tests corren limpios con `-race` detectando exitosamente las lecturas simuladas mediante el PathValue.
+
+### [IMPL_AGNT_EVNT] — Implementación auth_login_api
+- **Fecha de Ejecución:** 2026-05-19
+# Implementación: auth_login_api
+
+## Trazabilidad
+- **Base de Datos / Dominio:** Se crearon las estructuras inmutables `LoginRequest`, `AuthResponse` y la interfaz `AuthService` en `internal/domain/auth.go`.
+- **Backend Layers:** `AuthHandler` y un servicio básico `AuthService` (temporalmente mockeado a la espera de la integración DB/Supabase real) se estructuraron bajo hexagonal architecture.
+- **Rutas y Endpoint:** Se expuso y conectó `POST /api/v1/auth/login` de manera pública en el mux de `routes.go`.
+- **Control de Errores:** Se implementaron validaciones HTTP 400 y mapeo de errores 401 a través de `ErrInvalidCredentials` y `ErrMissingFields`.
+- **Pruebas:** Los tests unitarios y de integración (`TestAuthLogin_Success`, `TestAuthLogin_MissingFields`, `TestAuthLogin_InvalidCredentials`) pasaron la suite `-race` correctamente y verifican los mapeos de la API.
+
+### [IMPL_AGNT_EVNT] — Implementación auth_credentials_schema
+- **Fecha de Ejecución:** 2026-05-19
+# Implementación: auth_credentials_schema
+
+## Trazabilidad
+- **Base de Datos:** Se inyectaron exitosamente las columnas obligatorias `email TEXT UNIQUE NOT NULL` y `password_hash TEXT NOT NULL` dentro de la tabla `users` en `db/migrations/001_initial_schema.sql`.
+- **Modelos en Go:** Se actualizaron de forma inmutable los dominios en `internal/domain/models.go`, asignando el tag explícito de seguridad `json:"-"` para prevenir fugas del `password_hash` en respuestas HTTP de la API.
+- **Pruebas:** La inserción de campos es retrocompatible; los tests (`go test -v -race`) resultaron exitosos.
+
+### [IMPL_AGNT_EVNT] — Implementación create_organization_api
+- **Fecha de Ejecución:** 2026-05-19
+# Implementación: create_organization_api
+
+## Trazabilidad
+- **Dominio:** Se agregó el DTO `CreateOrganizationRequest` en `models.go`.
+- **Persistencia (SQL):** Se agregó `Create` en `OrganizationRepository` que utiliza una transacción PGX (`tx.Begin`) para insertar en la tabla `organizations` e inmediatamente inyectar al `userID` actual con rol de `super_admin` en `organization_members`.
+- **Capa HTTP:** Se agregó el handler `CreateOrganization` con manejo del `AuthMiddleware` (sin TenantMiddleware) en `routes.go`.
+- **Pruebas y API:** Los tests de integración fueron satisfactorios (`go test -v -race`) con códigos 201 y 400. Se autogeneró Swagger y se documentó en `endpoints_list.json`.
+
+### [IMPL_AGNT_EVNT] — Corrección de Registro de Membresía de Usuario
+- **Fecha de Ejecución:** 2026-06-05
+# Implementación: Registro Automático de Membresía de Usuario
+
+## Trazabilidad
+- **Persistencia (SQL):** Se modificó `Create` en `UserRepository` para utilizar una transacción PGX (`tx.Begin`) para insertar en la tabla `users` e inmediatamente insertar una vinculación en `organization_members` con el rol predeterminado de `'led'`.
+- **Validación:** Se validó localmente mediante curl contra un servidor de pruebas temporal que los nuevos usuarios creados a través de la API tienen sus membresías creadas automáticamente en la base de datos y logran superar con éxito el control de multi-tenancy del `TenantMiddleware`.
+- **Pruebas:** Toda la suite de pruebas locales (`go test -v -race ./...`) se ejecutó en verde de forma satisfactoria.
+
+### [IMPL_AGNT_EVNT] — Implementación de GetByID en Organización (Consulta DB)
+- **Fecha de Ejecución:** 2026-06-05
+# Implementación: Consulta de Organización por ID en Base de Datos
+
+## Trazabilidad
+- **Persistencia (SQL):** Se implementó la consulta SQL real en `GetByID` dentro de `internal/repository/organization_repository.go` para buscar en la tabla `organizations` por ID.
+- **Manejo de Errores:** Se importó el paquete `"github.com/jackc/pgx/v5"` y `"errors"` para capturar `pgx.ErrNoRows` y mapearlo idiomáticamente a `domain.ErrNotFound`.
+- **Pruebas:** Se ejecutaron todas las pruebas unitarias y de integración (`go test -v -race ./...`) y pasaron exitosamente.
+
+### [IMPL_AGNT_EVNT] — Implementación de Servicios de Creación de Estudios
+- **Fecha de Ejecución:** 2026-06-05
+# Implementación: Creación de Estudios (studies)
+
+## Trazabilidad
+- **Persistencia (SQL):** Se agregó `CreateStudy` al `ContentRepository` para insertar nuevos estudios en la tabla `studies` de PostgreSQL.
+- **Lógica de Negocio (Service):** Se implementó `CreateStudy` en `ContentService` validando que `program_id` y `title` no sean valores vacíos.
+- **Capa HTTP y Rutas:** Se implementó el handler `CreateStudy` y se registró la ruta `POST /api/v1/studies` bajo la cadena de seguridad `AuthMiddleware` + `TenantMiddleware`.
+- **Documentación (Swagger):** Se regeneró la especificación de Swagger (`docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml`) utilizando `go run github.com/swaggo/swag/cmd/swag@latest` para incluir el nuevo endpoint.
+- **Pruebas:** Se implementó `TestContentHandler_CreateStudy` en `content_handler_test.go` verificando que la creación en modo mock retorne `201 Created` y los campos serializados correspondientes. Toda la suite de pruebas del backend pasa en verde (`go test -v -race ./...`).
+
+### [IMPL_AGNT_EVNT] — Implementación de Servicios de Creación de Perícopas
+- **Fecha de Ejecución:** 2026-06-05
+# Implementación: Creación de Perícopas (pericopes)
+
+## Trazabilidad
+- **Persistencia (SQL):** Se agregó `CreatePericope` al `ContentRepository` para insertar nuevas perícopas en la tabla `pericopes` de PostgreSQL.
+- **Lógica de Negocio (Service):** Se implementó `CreatePericope` en `ContentService` validando que `study_id` y `title` no sean valores vacíos.
+- **Capa HTTP y Rutas:** Se implementó el handler `CreatePericope` y se registró la ruta `POST /api/v1/pericopes` bajo la cadena de seguridad `AuthMiddleware` + `TenantMiddleware`.
+- **Documentación (Swagger):** Se regeneró la especificación de Swagger (`docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml`) utilizando `go run github.com/swaggo/swag/cmd/swag@latest` para incluir el nuevo endpoint.
+- **Pruebas:** Se implementó `TestContentHandler_CreatePericope` en `content_handler_test.go` verificando que la creación en modo mock retorne `201 Created` y los campos serializados correspondientes. Toda la suite de pruebas del backend pasa en verde (`go test -v -race ./...`).
+
+### [IMPL_AGNT_EVNT] — Implementación de Servicios de Creación de Versículos
+- **Fecha de Ejecución:** 2026-06-05
+# Implementación: Creación de Versículos (verses)
+
+## Trazabilidad
+- **Persistencia (SQL):** Se agregó `CreateVerse` al `ContentRepository` para insertar nuevos versículos en la tabla `verses` de PostgreSQL.
+- **Lógica de Negocio (Service):** Se implementó `CreateVerse` en `ContentService` validando que `pericope_id`, `reference` y `text` no sean valores vacíos.
+- **Capa HTTP y Rutas:** Se implementó el handler `CreateVerse` y se registró la ruta `POST /api/v1/verses` bajo la cadena de seguridad `AuthMiddleware` + `TenantMiddleware`.
+- **Documentación (Swagger):** Se regeneró la especificación de Swagger (`docs/docs.go`, `docs/swagger.json`, `docs/swagger.yaml`) utilizando `go run github.com/swaggo/swag/cmd/swag@latest` para incluir el nuevo endpoint.
+- **Pruebas:** Se implementó `TestContentHandler_CreateVerse` en `content_handler_test.go` verificando que la creación en modo mock retorne `201 Created` y los campos serializados correspondientes. Toda la suite de pruebas del backend pasa en verde (`go test -v -race ./...`).
+
+
+
+

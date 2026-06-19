@@ -18,7 +18,7 @@ func SetupRouter(db *pgxpool.Pool) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// Inyectar dependencias
-	userRepo := repository.NewUserRepository() // A futuro: pasar db
+	userRepo := repository.NewUserRepository(db)
 	userService := service.NewUserService(userRepo)
 	userHandler := handlers.NewUserHandler(userService)
 
@@ -34,24 +34,54 @@ func SetupRouter(db *pgxpool.Pool) *http.ServeMux {
 	groupService := service.NewGroupService(groupRepo)
 	groupHandler := handlers.NewGroupHandler(groupService)
 
+	interactionRepo := repository.NewInteractionRepository(db)
+	interactionService := service.NewInteractionService(interactionRepo)
+	interactionHandler := handlers.NewInteractionHandler(interactionService)
+
 	// Rutas públicas / básicas
 	mux.HandleFunc("POST /api/v1/users", userHandler.Create)
+	mux.HandleFunc("GET /api/v1/users/{id}", userHandler.Get)
+
+	authService := service.NewAuthService(userRepo)
+	authHandler := handlers.NewAuthHandler(authService)
+	mux.HandleFunc("POST /api/v1/auth/login", authHandler.Login)
 
 	// Rutas protegidas (Auth + Tenant Middleware chain)
 	protectedOrg := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(orgHandler.GetOrganization)))
 	mux.Handle("GET /api/v1/organizations", protectedOrg)
 
+	protectedCreateOrg := middleware.AuthMiddleware(http.HandlerFunc(orgHandler.CreateOrganization))
+	mux.Handle("POST /api/v1/organizations", protectedCreateOrg)
+
 	protectedCreateProgram := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.CreateProgram)))
 	mux.Handle("POST /api/v1/programs", protectedCreateProgram)
 
+	protectedCreateStudy := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.CreateStudy)))
+	mux.Handle("POST /api/v1/studies", protectedCreateStudy)
+
+	protectedCreatePericope := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.CreatePericope)))
+	mux.Handle("POST /api/v1/pericopes", protectedCreatePericope)
+
+	protectedCreateVerse := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.CreateVerse)))
+	mux.Handle("POST /api/v1/verses", protectedCreateVerse)
+
 	protectedListPrograms := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListPrograms)))
 	mux.Handle("GET /api/v1/programs", protectedListPrograms)
+
+	protectedListProgramsByUser := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListProgramsByUserRole)))
+	mux.Handle("GET /api/v1/programs/by-user/{user_id}", protectedListProgramsByUser)
 
 	protectedCreateGroup := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(groupHandler.CreateGroup)))
 	mux.Handle("POST /api/v1/groups", protectedCreateGroup)
 
 	protectedListGroups := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(groupHandler.ListGroups)))
 	mux.Handle("GET /api/v1/groups", protectedListGroups)
+
+	protectedMarkAttendance := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(interactionHandler.MarkAttendance)))
+	mux.Handle("POST /api/v1/sessions/{id}/attendances", protectedMarkAttendance)
+
+	protectedCreateEvaluation := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(interactionHandler.CreateEvaluation)))
+	mux.Handle("POST /api/v1/sessions/{id}/evaluations", protectedCreateEvaluation)
 
 	// Swagger route
 	mux.HandleFunc("GET /swagger/", httpSwagger.Handler(

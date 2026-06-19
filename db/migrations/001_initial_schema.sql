@@ -20,6 +20,9 @@ ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 -- 3. Entidad: users (Extiende auth.users)
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY, -- En Supabase debe ser FK a auth.users.id en un entorno real
+    user_name TEXT UNIQUE NOT NULL,
+    password TEXT NOT NULL,
+    organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
     full_name TEXT NOT NULL,
     avatar_url TEXT,
     created_at TIMESTAMPTZ DEFAULT now(),

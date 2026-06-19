@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"semillapp-backend/internal/domain"
 	"semillapp-backend/internal/repository"
@@ -9,6 +10,7 @@ import (
 
 type OrganizationService interface {
 	GetOrganization(ctx context.Context, id string) (*domain.Organization, error)
+	CreateOrganization(ctx context.Context, userID string, req *domain.CreateOrganizationRequest) (*domain.Organization, error)
 }
 
 type organizationService struct {
@@ -21,4 +23,9 @@ func NewOrganizationService(repo repository.OrganizationRepository) Organization
 
 func (s *organizationService) GetOrganization(ctx context.Context, id string) (*domain.Organization, error) {
 	return s.repo.GetByID(ctx, id)
+}
+
+func (s *organizationService) CreateOrganization(ctx context.Context, userID string, req *domain.CreateOrganizationRequest) (*domain.Organization, error) {
+	slug := strings.ToLower(strings.ReplaceAll(req.Name, " ", "-"))
+	return s.repo.Create(ctx, userID, req, slug)
 }

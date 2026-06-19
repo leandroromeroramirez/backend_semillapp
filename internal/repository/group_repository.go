@@ -61,7 +61,7 @@ func (r *groupRepository) ListGroups(ctx context.Context, orgID string) ([]domai
 	if r.db == nil {
 		return []domain.Group{}, nil
 	}
-	
+
 	query := `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND is_active = true ORDER BY created_at DESC`
 	rows, err := r.db.Query(ctx, query, orgID)
 	if err != nil {

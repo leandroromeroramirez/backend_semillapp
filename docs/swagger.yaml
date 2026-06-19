@@ -1,5 +1,45 @@
 basePath: /
 definitions:
+  domain.Attendance:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      session_id:
+        type: string
+      status:
+        description: present, absent, late
+        type: string
+      user_id:
+        type: string
+    type: object
+  domain.AuthResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  domain.CreateAttendanceRequest:
+    properties:
+      status:
+        type: string
+      user_id:
+        type: string
+    required:
+    - status
+    - user_id
+    type: object
+  domain.CreateEvaluationRequest:
+    properties:
+      notes:
+        type: string
+      rating:
+        type: integer
+      user_id:
+        type: string
+    required:
+    - user_id
+    type: object
   domain.CreateGroupRequest:
     properties:
       apoyo_user_id:
@@ -22,6 +62,27 @@ definitions:
     - led_user_id
     - name
     type: object
+  domain.CreateOrganizationRequest:
+    properties:
+      name:
+        type: string
+    required:
+    - name
+    type: object
+  domain.CreatePericopeRequest:
+    properties:
+      context:
+        type: string
+      order_index:
+        type: integer
+      study_id:
+        type: string
+      title:
+        type: string
+    required:
+    - study_id
+    - title
+    type: object
   domain.CreateProgramRequest:
     properties:
       description:
@@ -32,6 +93,79 @@ definitions:
         type: string
     required:
     - title
+    type: object
+  domain.CreateStudyRequest:
+    properties:
+      description:
+        type: string
+      order_index:
+        type: integer
+      program_id:
+        type: string
+      title:
+        type: string
+    required:
+    - program_id
+    - title
+    type: object
+  domain.CreateUserRequest:
+    properties:
+      avatar_url:
+        type: string
+      full_name:
+        type: string
+      organization_id:
+        type: string
+      password:
+        type: string
+      user_name:
+        type: string
+    required:
+    - full_name
+    - organization_id
+    - password
+    - user_name
+    type: object
+  domain.CreateUserResponse:
+    properties:
+      full_name:
+        type: string
+      id:
+        type: string
+      organization_id:
+        type: string
+      user_name:
+        type: string
+    type: object
+  domain.CreateVerseRequest:
+    properties:
+      order_index:
+        type: integer
+      pericope_id:
+        type: string
+      reference:
+        type: string
+      text:
+        type: string
+    required:
+    - pericope_id
+    - reference
+    - text
+    type: object
+  domain.Evaluation:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      notes:
+        type: string
+      rating:
+        type: integer
+      session_id:
+        type: string
+      user_id:
+        type: string
     type: object
   domain.Group:
     properties:
@@ -65,6 +199,16 @@ definitions:
       updated_at:
         type: string
     type: object
+  domain.LoginRequest:
+    properties:
+      password:
+        type: string
+      user_name:
+        type: string
+    required:
+    - password
+    - user_name
+    type: object
   domain.Organization:
     properties:
       created_at:
@@ -78,6 +222,23 @@ definitions:
       name:
         type: string
       slug:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  domain.Pericope:
+    properties:
+      context:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      order_index:
+        type: integer
+      study_id:
+        type: string
+      title:
         type: string
       updated_at:
         type: string
@@ -99,6 +260,57 @@ definitions:
       updated_at:
         type: string
     type: object
+  domain.Study:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      order_index:
+        type: integer
+      program_id:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  domain.User:
+    properties:
+      avatar_url:
+        type: string
+      created_at:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      organization_id:
+        type: string
+      updated_at:
+        type: string
+      user_name:
+        type: string
+    type: object
+  domain.Verse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      order_index:
+        type: integer
+      pericope_id:
+        type: string
+      reference:
+        type: string
+      text:
+        type: string
+      updated_at:
+        type: string
+    type: object
   utils.ErrorResponse:
     properties:
       error:
@@ -113,9 +325,49 @@ info:
   title: semillApp Backend API
   version: "1.0"
 paths:
+  /api/v1/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Autentica a un usuario y devuelve un token JWT
+      parameters:
+      - description: Credenciales de usuario
+        in: body
+        name: req
+        required: true
+        schema:
+          $ref: '#/definitions/domain.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.AuthResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Iniciar sesión
+      tags:
+      - Auth
   /api/v1/groups:
     get:
       description: Retorna todos los grupos de la organización inyectada en el contexto
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -137,6 +389,11 @@ paths:
       - application/json
       description: Crea un nuevo grupo de enseñanza
       parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
       - description: Datos del Grupo
         in: body
         name: group
@@ -164,6 +421,12 @@ paths:
   /api/v1/organizations:
     get:
       description: Retorna los datos de la organización actual en contexto
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -186,13 +449,93 @@ paths:
           schema:
             additionalProperties: true
             type: object
+      security:
+      - BearerAuth: []
       summary: Obtener información de la organización
       tags:
       - organizations
+    post:
+      consumes:
+      - application/json
+      description: Crea una nueva organización y asigna al usuario actual como super_admin
+      parameters:
+      - description: Datos de la Organización
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateOrganizationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Organization'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Crear Organización
+      tags:
+      - organizations
+  /api/v1/pericopes:
+    post:
+      consumes:
+      - application/json
+      description: Crea una nueva perícopa vinculada a un estudio existente
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Datos de la Perícopa
+        in: body
+        name: pericope
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreatePericopeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Pericope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Crear Perícopa
+      tags:
+      - content
   /api/v1/programs:
     get:
       description: Retorna todos los programas de la organización inyectada en el
         contexto
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -206,6 +549,8 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Listar Programas
       tags:
       - content
@@ -214,6 +559,11 @@ paths:
       - application/json
       description: Crea un nuevo programa vinculado a la organización del usuario
       parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
       - description: Datos del Programa
         in: body
         name: program
@@ -235,7 +585,253 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Crear Programa
+      tags:
+      - content
+  /api/v1/programs/by-user/{user_id}:
+    get:
+      description: Retorna todos los programas de los grupos donde el usuario especificado
+        es líder o apoyo
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: ID del Usuario
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Program'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Listar Programas por Rol
+      tags:
+      - content
+  /api/v1/sessions/{id}/attendances:
+    post:
+      consumes:
+      - application/json
+      description: Marca a un usuario como presente, ausente o tarde en una sesión
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Session ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Datos de Asistencia
+        in: body
+        name: attendance
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateAttendanceRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Attendance'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      summary: Registrar Asistencia
+      tags:
+      - interactions
+  /api/v1/sessions/{id}/evaluations:
+    post:
+      consumes:
+      - application/json
+      description: Añade notas y calificación a una sesión por parte de un usuario
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Session ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Datos de la Evaluación
+        in: body
+        name: evaluation
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateEvaluationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Evaluation'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      summary: Crear Evaluación
+      tags:
+      - interactions
+  /api/v1/studies:
+    post:
+      consumes:
+      - application/json
+      description: Crea un nuevo estudio vinculado a un programa existente
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Datos del Estudio
+        in: body
+        name: study
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateStudyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Study'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Crear Estudio
+      tags:
+      - content
+  /api/v1/users:
+    post:
+      consumes:
+      - application/json
+      description: Registra un nuevo usuario en la plataforma
+      parameters:
+      - description: Datos del Usuario
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.CreateUserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      summary: Crear Usuario
+      tags:
+      - users
+  /api/v1/users/{id}:
+    get:
+      description: Retorna los datos de un usuario por su ID
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.User'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      summary: Obtener Usuario
+      tags:
+      - users
+  /api/v1/verses:
+    post:
+      consumes:
+      - application/json
+      description: Crea un nuevo versículo vinculado a una perícopa existente
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: Datos del Versículo
+        in: body
+        name: verse
+        required: true
+        schema:
+          $ref: '#/definitions/domain.CreateVerseRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Verse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Crear Versículo
       tags:
       - content
 securityDefinitions:

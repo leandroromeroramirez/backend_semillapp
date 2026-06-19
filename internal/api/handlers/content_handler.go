@@ -23,10 +23,12 @@ func NewContentHandler(s service.ContentService) *ContentHandler {
 // @Tags content
 // @Accept json
 // @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
 // @Param program body domain.CreateProgramRequest true "Datos del Programa"
 // @Success 201 {object} domain.Program
 // @Failure 400 {object} utils.ErrorResponse
 // @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
 // @Router /api/v1/programs [post]
 func (h *ContentHandler) CreateProgram(w http.ResponseWriter, r *http.Request) {
 	// Extraer orgID del contexto
@@ -56,8 +58,10 @@ func (h *ContentHandler) CreateProgram(w http.ResponseWriter, r *http.Request) {
 // @Description Retorna todos los programas de la organización inyectada en el contexto
 // @Tags content
 // @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
 // @Success 200 {array} domain.Program
 // @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
 // @Router /api/v1/programs [get]
 func (h *ContentHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
@@ -73,4 +77,142 @@ func (h *ContentHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 	}
 
 	utils.RespondJSON(w, http.StatusOK, programs)
+}
+
+// ListProgramsByUserRole lista los programas de los grupos donde un usuario es líder o apoyo.
+// @Summary Listar Programas por Rol
+// @Description Retorna todos los programas de los grupos donde el usuario especificado es líder o apoyo
+// @Tags content
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param user_id path string true "ID del Usuario"
+// @Success 200 {array} domain.Program
+// @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/programs/by-user/{user_id} [get]
+func (h *ContentHandler) ListProgramsByUserRole(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	userID := r.PathValue("user_id")
+	if userID == "" {
+		utils.RespondError(w, http.StatusBadRequest, "Missing user_id parameter")
+		return
+	}
+
+	programs, err := h.service.ListProgramsByUserRole(r.Context(), orgID, userID)
+	if err != nil {
+		utils.RespondError(w, http.StatusInternalServerError, "Failed to fetch programs by user role")
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusOK, programs)
+}
+
+// CreateStudy maneja la creación de un estudio dentro de un programa.
+// @Summary Crear Estudio
+// @Description Crea un nuevo estudio vinculado a un programa existente
+// @Tags content
+// @Accept json
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param study body domain.CreateStudyRequest true "Datos del Estudio"
+// @Success 201 {object} domain.Study
+// @Failure 400 {object} utils.ErrorResponse
+// @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/studies [post]
+func (h *ContentHandler) CreateStudy(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	var req domain.CreateStudyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.RespondError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	study, err := h.service.CreateStudy(r.Context(), &req)
+	if err != nil {
+		utils.RespondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusCreated, study)
+}
+
+// CreatePericope maneja la creación de una perícopa dentro de un estudio.
+// @Summary Crear Perícopa
+// @Description Crea una nueva perícopa vinculada a un estudio existente
+// @Tags content
+// @Accept json
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param pericope body domain.CreatePericopeRequest true "Datos de la Perícopa"
+// @Success 201 {object} domain.Pericope
+// @Failure 400 {object} utils.ErrorResponse
+// @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/pericopes [post]
+func (h *ContentHandler) CreatePericope(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	var req domain.CreatePericopeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.RespondError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	pericope, err := h.service.CreatePericope(r.Context(), &req)
+	if err != nil {
+		utils.RespondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusCreated, pericope)
+}
+
+// CreateVerse maneja la creación de un versículo dentro de una perícopa.
+// @Summary Crear Versículo
+// @Description Crea un nuevo versículo vinculado a una perícopa existente
+// @Tags content
+// @Accept json
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param verse body domain.CreateVerseRequest true "Datos del Versículo"
+// @Success 201 {object} domain.Verse
+// @Failure 400 {object} utils.ErrorResponse
+// @Failure 401 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/verses [post]
+func (h *ContentHandler) CreateVerse(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	var req domain.CreateVerseRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.RespondError(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	verse, err := h.service.CreateVerse(r.Context(), &req)
+	if err != nil {
+		utils.RespondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusCreated, verse)
 }

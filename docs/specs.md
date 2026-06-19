@@ -111,6 +111,11 @@ El `implementer` documenta de forma obligatoria este mapeo de trazabilidad en el
 
 
 
+## Documentación de Endpoints (Regla Dura)
+
+* Después de crear un endpoint nuevo o modificar uno existente, el archivo `docs/endpoints_list.json` DEBE ser actualizado obligatoriamente para documentar la nueva ruta, métodos, payloads y requerimientos de autorización.
+* Adicionalmente, el programador o agente DEBE regenerar de forma obligatoria y automática la documentación de Swagger utilizando la herramienta `swag` (ej. ejecutando `go run github.com/swaggo/swag/cmd/swag@latest init -g cmd/server/main.go`) para asegurar que los archivos autogenerados en `docs/` (`docs.go`, `swagger.json`, `swagger.yaml`) reflejen siempre los últimos cambios de la API.
+
 ## Cuándo NO aplica SDD
 
 Las tareas técnicas o refactorizaciones globales marcadas con `"sdd": false` o que carezcan de la bandera `sdd` en el archivo `feature_list.json` NO generan la terna de archivos spec. La metodología SDD se aplica estrictamente hacia el desarrollo incremental de nuevas características del producto.

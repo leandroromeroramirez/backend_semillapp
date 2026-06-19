@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"semillapp-backend/internal/api/handlers"
@@ -46,5 +47,43 @@ func TestOrganizationHandler_GetOrganization_Authorized(t *testing.T) {
 
 	if status := rr.Code; status != http.StatusOK {
 		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusOK)
+	}
+}
+
+func TestOrganizationHandler_CreateOrganization_Success(t *testing.T) {
+	body := `{"name":"Iglesia Semilla"}`
+	req, _ := http.NewRequest("POST", "/api/v1/organizations", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer mock-uuid")
+
+	rr := httptest.NewRecorder()
+
+	repo := repository.NewOrganizationRepository(nil) // Mock DB
+	svc := service.NewOrganizationService(repo)
+	handlerFunc := handlers.NewOrganizationHandler(svc)
+
+	handler := middleware.AuthMiddleware(http.HandlerFunc(handlerFunc.CreateOrganization))
+	handler.ServeHTTP(rr, req)
+
+	if status := rr.Code; status != http.StatusCreated {
+		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusCreated)
+	}
+}
+
+func TestOrganizationHandler_CreateOrganization_BadRequest(t *testing.T) {
+	body := `{"name":""}`
+	req, _ := http.NewRequest("POST", "/api/v1/organizations", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer mock-uuid")
+
+	rr := httptest.NewRecorder()
+
+	repo := repository.NewOrganizationRepository(nil) // Mock DB
+	svc := service.NewOrganizationService(repo)
+	handlerFunc := handlers.NewOrganizationHandler(svc)
+
+	handler := middleware.AuthMiddleware(http.HandlerFunc(handlerFunc.CreateOrganization))
+	handler.ServeHTTP(rr, req)
+
+	if status := rr.Code; status != http.StatusBadRequest {
+		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
 	}
 }

@@ -32,7 +32,7 @@ func main() {
 	}
 	defer db.Close()
 	log.Println("Successfully connected to Supabase PostgreSQL!")
-	
+
 	// Configurar router (las dependencias se inyectan dentro temporalmente)
 	mux := routes.SetupRouter(db.Pool)
 

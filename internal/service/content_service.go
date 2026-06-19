@@ -11,6 +11,10 @@ import (
 type ContentService interface {
 	CreateProgram(ctx context.Context, orgID string, req *domain.CreateProgramRequest) (*domain.Program, error)
 	ListPrograms(ctx context.Context, orgID string) ([]domain.Program, error)
+	ListProgramsByUserRole(ctx context.Context, orgID string, userID string) ([]domain.Program, error)
+	CreateStudy(ctx context.Context, req *domain.CreateStudyRequest) (*domain.Study, error)
+	CreatePericope(ctx context.Context, req *domain.CreatePericopeRequest) (*domain.Pericope, error)
+	CreateVerse(ctx context.Context, req *domain.CreateVerseRequest) (*domain.Verse, error)
 }
 
 type contentService struct {
@@ -37,4 +41,44 @@ func (s *contentService) ListPrograms(ctx context.Context, orgID string) ([]doma
 		return nil, errors.New("organization_id is required")
 	}
 	return s.repo.ListPrograms(ctx, orgID)
+}
+
+func (s *contentService) ListProgramsByUserRole(ctx context.Context, orgID string, userID string) ([]domain.Program, error) {
+	if orgID == "" {
+		return nil, errors.New("organization_id is required")
+	}
+	return s.repo.ListProgramsByUserRole(ctx, orgID, userID)
+}
+
+func (s *contentService) CreateStudy(ctx context.Context, req *domain.CreateStudyRequest) (*domain.Study, error) {
+	if req.ProgramID == "" {
+		return nil, errors.New("program_id is required")
+	}
+	if req.Title == "" {
+		return nil, errors.New("title is required")
+	}
+	return s.repo.CreateStudy(ctx, req)
+}
+
+func (s *contentService) CreatePericope(ctx context.Context, req *domain.CreatePericopeRequest) (*domain.Pericope, error) {
+	if req.StudyID == "" {
+		return nil, errors.New("study_id is required")
+	}
+	if req.Title == "" {
+		return nil, errors.New("title is required")
+	}
+	return s.repo.CreatePericope(ctx, req)
+}
+
+func (s *contentService) CreateVerse(ctx context.Context, req *domain.CreateVerseRequest) (*domain.Verse, error) {
+	if req.PericopeID == "" {
+		return nil, errors.New("pericope_id is required")
+	}
+	if req.Reference == "" {
+		return nil, errors.New("reference is required")
+	}
+	if req.Text == "" {
+		return nil, errors.New("text is required")
+	}
+	return s.repo.CreateVerse(ctx, req)
 }

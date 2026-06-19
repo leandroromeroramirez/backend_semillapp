@@ -13,13 +13,38 @@ type Organization struct {
 	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
+// CreateOrganizationRequest DTO para crear una organización
+type CreateOrganizationRequest struct {
+	Name string `json:"name" binding:"required"`
+}
+
 // User representa al usuario autenticado (extiende perfil de auth.users).
 type User struct {
-	ID        string    `json:"id" db:"id"`
-	FullName  string    `json:"full_name" db:"full_name"`
-	AvatarURL *string   `json:"avatar_url" db:"avatar_url"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	ID             string    `json:"id" db:"id"`
+	OrganizationID string    `json:"organization_id" db:"organization_id"`
+	UserName       string    `json:"user_name" db:"user_name"`
+	Password       string    `json:"-" db:"password"`
+	FullName       string    `json:"full_name" db:"full_name"`
+	AvatarURL      *string   `json:"avatar_url" db:"avatar_url"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// CreateUserRequest DTO para crear un usuario.
+type CreateUserRequest struct {
+	OrganizationID string  `json:"organization_id" binding:"required"`
+	UserName       string  `json:"user_name" binding:"required"`
+	Password       string  `json:"password" binding:"required"`
+	FullName       string  `json:"full_name" binding:"required"`
+	AvatarURL      *string `json:"avatar_url"`
+}
+
+// CreateUserResponse DTO para la respuesta de creación de un usuario.
+type CreateUserResponse struct {
+	ID             string `json:"id"`
+	OrganizationID string `json:"organization_id"`
+	UserName       string `json:"user_name"`
+	FullName       string `json:"full_name"`
 }
 
 // Group representa el grupo de discipulado.
@@ -140,8 +165,38 @@ type CreateGroupRequest struct {
 
 // CreateSessionRequest DTO para registrar una sesión
 type CreateSessionRequest struct {
-	GroupID        string `json:"group_id" binding:"required"`
-	PericopeID     string `json:"pericope_id" binding:"required"`
-	ScheduledAt    string `json:"scheduled_at" binding:"required"` // ISO860String time.Time
+	GroupID        string  `json:"group_id" binding:"required"`
+	PericopeID     string  `json:"pericope_id" binding:"required"`
+	ScheduledAt    string  `json:"scheduled_at" binding:"required"` // ISO860String time.Time
 	MeetingAddress *string `json:"meeting_address"`
+}
+
+// Attendance representa la asistencia de un usuario a una sesión.
+type Attendance struct {
+	ID        string    `json:"id" db:"id"`
+	SessionID string    `json:"session_id" db:"session_id"`
+	UserID    string    `json:"user_id" db:"user_id"`
+	Status    string    `json:"status" db:"status"` // present, absent, late
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+}
+
+type CreateAttendanceRequest struct {
+	UserID string `json:"user_id" binding:"required"`
+	Status string `json:"status" binding:"required"`
+}
+
+// Evaluation representa el feedback de un usuario sobre una sesión.
+type Evaluation struct {
+	ID        string    `json:"id" db:"id"`
+	SessionID string    `json:"session_id" db:"session_id"`
+	UserID    string    `json:"user_id" db:"user_id"`
+	Notes     *string   `json:"notes" db:"notes"`
+	Rating    *int      `json:"rating" db:"rating"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+}
+
+type CreateEvaluationRequest struct {
+	UserID string  `json:"user_id" binding:"required"`
+	Notes  *string `json:"notes"`
+	Rating *int    `json:"rating"`
 }

@@ -1,0 +1,187 @@
+[
+  {
+    "name": "Create User",
+    "method": "POST",
+    "url": "/api/v1/users",
+    "description": "Crea un usuario. Normalmente atado al registro.",
+    "auth_required": false,
+    "tenant_required": false,
+    "body": {
+      "organization_id": "string (UUID)",
+      "user_name": "string",
+      "password": "string",
+      "full_name": "string",
+      "avatar_url": "string (optional)"
+    },
+    "response": {
+      "201": "{ id, organization_id, user_name, full_name }"
+    }
+  },
+  {
+    "name": "Get Organizations",
+    "method": "GET",
+    "url": "/api/v1/organizations",
+    "description": "Retorna las organizaciones a las que pertenece el usuario autenticado.",
+    "auth_required": true,
+    "tenant_required": false,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>"
+    },
+    "response": {
+      "200": "[{ id, name, slug, created_at }]"
+    }
+  },
+  {
+    "name": "Create Organization",
+    "method": "POST",
+    "url": "/api/v1/organizations",
+    "description": "Crea una nueva organización multi-tenant y asocia al usuario creador como super_admin.",
+    "auth_required": true,
+    "tenant_required": false,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>"
+    },
+    "body": {
+      "name": "string"
+    },
+    "response": {
+      "201": "{ id, name, slug, logo_url, is_active, created_at, updated_at }"
+    }
+  },
+  {
+    "name": "Create Program",
+    "method": "POST",
+    "url": "/api/v1/programs",
+    "description": "Crea un nuevo programa de estudios.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "body": {
+      "name": "string",
+      "description": "string (optional)"
+    },
+    "response": {
+      "201": "{ id, organization_id, name, description, is_active, created_at, updated_at }"
+    }
+  },
+  {
+    "name": "List Programs",
+    "method": "GET",
+    "url": "/api/v1/programs",
+    "description": "Lista todos los programas activos de la organización.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "response": {
+      "200": "[{ id, organization_id, name, description, is_active, created_at, updated_at }]"
+    }
+  },
+  {
+    "name": "Create Group",
+    "method": "POST",
+    "url": "/api/v1/groups",
+    "description": "Crea un grupo de discipulado o estudio.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "body": {
+      "name": "string",
+      "led_user_id": "string (UUID)",
+      "apoyo_user_id": "string (UUID, optional)",
+      "program_id": "string (UUID, optional)",
+      "study_id": "string (UUID, optional)",
+      "meeting_address": "string (optional)",
+      "meeting_day_of_week": "integer (optional)",
+      "meeting_time": "string (optional)"
+    },
+    "response": {
+      "201": "{ id, organization_id, name, ... }"
+    }
+  },
+  {
+    "name": "List Groups",
+    "method": "GET",
+    "url": "/api/v1/groups",
+    "description": "Lista todos los grupos activos de la organización.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "response": {
+      "200": "[{ id, organization_id, name, ... }]"
+    }
+  },
+  {
+    "name": "Mark Attendance",
+    "method": "POST",
+    "url": "/api/v1/sessions/{id}/attendances",
+    "description": "Marca la asistencia de un usuario a una sesión.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "path_parameters": {
+      "id": "string (UUID de la Sesión)"
+    },
+    "body": {
+      "user_id": "string (UUID)",
+      "status": "string ('present', 'absent' or 'late')"
+    },
+    "response": {
+      "201": "{ id, session_id, user_id, status, created_at }"
+    }
+  },
+  {
+    "name": "Create Evaluation",
+    "method": "POST",
+    "url": "/api/v1/sessions/{id}/evaluations",
+    "description": "Registra una evaluación o nota de una sesión.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "path_parameters": {
+      "id": "string (UUID de la Sesión)"
+    },
+    "body": {
+      "user_id": "string (UUID)",
+      "notes": "string (optional)",
+      "rating": "integer (1-5, optional)"
+    },
+    "response": {
+      "201": "{ id, session_id, user_id, notes, rating, created_at }"
+    }
+  },
+  {
+    "name": "Auth Login",
+    "method": "POST",
+    "url": "/api/v1/auth/login",
+    "description": "Autentica a un usuario usando correo y contraseña y devuelve un token JWT.",
+    "auth_required": false,
+    "tenant_required": false,
+    "body": {
+      "user_name": "string",
+      "password": "string"
+    },
+    "response": {
+      "200": "{ token: \"string\" }",
+      "400": "{ error: \"campos obligatorios faltantes\" }",
+      "401": "{ error: \"credenciales inválidas\" }"
+    }
+  }
+]
