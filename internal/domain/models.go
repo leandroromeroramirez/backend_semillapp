@@ -1,6 +1,12 @@
 package domain
 
-import "time"
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"errors"
+	"time"
+)
+
 
 // Organization representa una iglesia o entidad multi-tenant.
 type Organization struct {
@@ -21,7 +27,7 @@ type CreateOrganizationRequest struct {
 // User representa al usuario autenticado (extiende perfil de auth.users).
 type User struct {
 	ID             string    `json:"id" db:"id"`
-	OrganizationID string    `json:"organization_id" db:"organization_id"`
+	OrganizationID *string   `json:"organization_id" db:"organization_id"`
 	UserName       string    `json:"user_name" db:"user_name"`
 	Password       string    `json:"-" db:"password"`
 	FullName       string    `json:"full_name" db:"full_name"`
@@ -32,7 +38,7 @@ type User struct {
 
 // CreateUserRequest DTO para crear un usuario.
 type CreateUserRequest struct {
-	OrganizationID string  `json:"organization_id" binding:"required"`
+	OrganizationID *string `json:"organization_id"`
 	UserName       string  `json:"user_name" binding:"required"`
 	Password       string  `json:"password" binding:"required"`
 	FullName       string  `json:"full_name" binding:"required"`
@@ -41,10 +47,10 @@ type CreateUserRequest struct {
 
 // CreateUserResponse DTO para la respuesta de creación de un usuario.
 type CreateUserResponse struct {
-	ID             string `json:"id"`
-	OrganizationID string `json:"organization_id"`
-	UserName       string `json:"user_name"`
-	FullName       string `json:"full_name"`
+	ID             string  `json:"id"`
+	OrganizationID *string `json:"organization_id"`
+	UserName       string  `json:"user_name"`
+	FullName       string  `json:"full_name"`
 }
 
 // UserSummary representa una versión simplificada de un usuario para listados.
@@ -121,23 +127,58 @@ type CreateStudyRequest struct {
 	OrderIndex  int     `json:"order_index"`
 }
 
+// ContextItem representa un elemento estructurado del contexto histórico/religioso
+type ContextItem struct {
+	Title   string `json:"title"`
+	Details string `json:"details"`
+}
+
+// PericopeContext es un slice de ContextItem que soporta Scanner/Valuer de base de datos
+type PericopeContext []ContextItem
+
+// Value serializa el contexto a JSON para la base de datos
+func (pc PericopeContext) Value() (driver.Value, error) {
+	if len(pc) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(pc)
+}
+
+// Scan deserializa el contexto desde JSON de la base de datos
+func (pc *PericopeContext) Scan(value interface{}) error {
+	if value == nil {
+		*pc = nil
+		return nil
+	}
+	bytes, ok := value.([]byte)
+	if !ok {
+		str, ok := value.(string)
+		if !ok {
+			return errors.New("invalid type for PericopeContext")
+		}
+		bytes = []byte(str)
+	}
+	return json.Unmarshal(bytes, pc)
+}
+
 // Pericope representa una lección específica con versículos base.
 type Pericope struct {
-	ID         string    `json:"id" db:"id"`
-	StudyID    string    `json:"study_id" db:"study_id"`
-	Title      string    `json:"title" db:"title"`
-	Context    *string   `json:"context" db:"context"`
-	OrderIndex int       `json:"order_index" db:"order_index"`
-	CreatedAt  time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+	ID         string          `json:"id" db:"id"`
+	StudyID    string          `json:"study_id" db:"study_id"`
+	Title      string          `json:"title" db:"title"`
+	Context    PericopeContext `json:"context" db:"context"`
+	OrderIndex int             `json:"order_index" db:"order_index"`
+	CreatedAt  time.Time       `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at" db:"updated_at"`
 }
 
 type CreatePericopeRequest struct {
-	StudyID    string  `json:"study_id" binding:"required"`
-	Title      string  `json:"title" binding:"required"`
-	Context    *string `json:"context"`
-	OrderIndex int     `json:"order_index"`
+	StudyID    string          `json:"study_id" binding:"required"`
+	Title      string          `json:"title" binding:"required"`
+	Context    PericopeContext `json:"context"`
+	OrderIndex int             `json:"order_index"`
 }
+
 
 // Verse representa la referencia bíblica de una perícopa.
 type Verse struct {

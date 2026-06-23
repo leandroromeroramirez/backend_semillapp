@@ -19,6 +19,13 @@ definitions:
       token:
         type: string
     type: object
+  domain.ContextItem:
+    properties:
+      details:
+        type: string
+      title:
+        type: string
+    type: object
   domain.CreateAttendanceRequest:
     properties:
       status:
@@ -72,7 +79,9 @@ definitions:
   domain.CreatePericopeRequest:
     properties:
       context:
-        type: string
+        items:
+          $ref: '#/definitions/domain.ContextItem'
+        type: array
       order_index:
         type: integer
       study_id:
@@ -122,7 +131,6 @@ definitions:
         type: string
     required:
     - full_name
-    - organization_id
     - password
     - user_name
     type: object
@@ -229,7 +237,9 @@ definitions:
   domain.Pericope:
     properties:
       context:
-        type: string
+        items:
+          $ref: '#/definitions/domain.ContextItem'
+        type: array
       created_at:
         type: string
       id:

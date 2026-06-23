@@ -2,10 +2,11 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 	"semillapp-backend/internal/domain"
 )
 
@@ -16,10 +17,10 @@ type OrganizationRepository interface {
 }
 
 type organizationRepository struct {
-	db *pgxpool.Pool
+	db *sql.DB
 }
 
-func NewOrganizationRepository(db *pgxpool.Pool) OrganizationRepository {
+func NewOrganizationRepository(db *sql.DB) OrganizationRepository {
 	return &organizationRepository{db: db}
 }
 
@@ -31,10 +32,10 @@ func (r *organizationRepository) CheckMembership(ctx context.Context, orgID, use
 
 	query := `
 		SELECT role FROM organization_members
-		WHERE organization_id = $1 AND user_id = $2
+		WHERE organization_id = ? AND user_id = ?
 	`
 	var role string
-	err := r.db.QueryRow(ctx, query, orgID, userID).Scan(&role)
+	err := r.db.QueryRowContext(ctx, query, orgID, userID).Scan(&role)
 	if err != nil {
 		return false, "", nil
 	}
@@ -50,10 +51,10 @@ func (r *organizationRepository) GetByID(ctx context.Context, id string) (*domai
 	query := `
 		SELECT id, name, slug, logo_url, is_active, created_at, updated_at
 		FROM organizations
-		WHERE id = $1
+		WHERE id = ?
 	`
 	var org domain.Organization
-	err := r.db.QueryRow(ctx, query, id).Scan(
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&org.ID,
 		&org.Name,
 		&org.Slug,
@@ -63,7 +64,7 @@ func (r *organizationRepository) GetByID(ctx context.Context, id string) (*domai
 		&org.UpdatedAt,
 	)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.ErrNotFound
 		}
 		return nil, err
@@ -77,37 +78,55 @@ func (r *organizationRepository) Create(ctx context.Context, userID string, req 
 		return &domain.Organization{ID: "mock-id", Name: req.Name, Slug: slug}, nil
 	}
 
-	tx, err := r.db.Begin(ctx)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	defer tx.Rollback()
 
-	var org domain.Organization
+	orgID := uuid.New().String()
+	now := time.Now()
+
+	org := &domain.Organization{
+		ID:        orgID,
+		Name:      req.Name,
+		Slug:      slug,
+		IsActive:  true,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+
 	orgQuery := `
-		INSERT INTO organizations (name, slug)
-		VALUES ($1, $2)
-		RETURNING id, name, slug, logo_url, is_active, created_at, updated_at
+		INSERT INTO organizations (id, name, slug)
+		VALUES (?, ?, ?)
 	`
-	err = tx.QueryRow(ctx, orgQuery, req.Name, slug).Scan(
-		&org.ID, &org.Name, &org.Slug, &org.LogoURL, &org.IsActive, &org.CreatedAt, &org.UpdatedAt,
-	)
+	_, err = tx.ExecContext(ctx, orgQuery, org.ID, org.Name, org.Slug)
 	if err != nil {
 		return nil, err
 	}
 
+	memberID := uuid.New().String()
 	memberQuery := `
-		INSERT INTO organization_members (organization_id, user_id, role)
-		VALUES ($1, $2, 'super_admin')
+		INSERT INTO organization_members (id, organization_id, user_id, role)
+		VALUES (?, ?, ?, 'super_admin')
 	`
-	_, err = tx.Exec(ctx, memberQuery, org.ID, userID)
+	_, err = tx.ExecContext(ctx, memberQuery, memberID, org.ID, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	if err = tx.Commit(ctx); err != nil {
+	// Asociar al usuario con la nueva organización
+	updateUserQuery := `
+		UPDATE users SET organization_id = ? WHERE id = ?
+	`
+	_, err = tx.ExecContext(ctx, updateUserQuery, org.ID, userID)
+	if err != nil {
 		return nil, err
 	}
 
-	return &org, nil
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	return org, nil
 }

@@ -110,13 +110,16 @@ func TestContentHandler_CreatePericope(t *testing.T) {
 	svc := service.NewContentService(repo)
 	handler := NewContentHandler(svc)
 
-	contextVal := "Test Context"
+	contextVal := domain.PericopeContext{
+		{Title: "Religioso", Details: "Detalles del contexto religioso"},
+	}
 	reqBody := domain.CreatePericopeRequest{
 		StudyID:    "mock-study-id",
 		Title:      "Test Pericope",
-		Context:    &contextVal,
+		Context:    contextVal,
 		OrderIndex: 1,
 	}
+
 	bodyBytes, _ := json.Marshal(reqBody)
 
 	req, _ := http.NewRequest(http.MethodPost, "/api/v1/pericopes", bytes.NewBuffer(bodyBytes))

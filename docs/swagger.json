@@ -937,6 +937,17 @@
                 }
             }
         },
+        "domain.ContextItem": {
+            "type": "object",
+            "properties": {
+                "details": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.CreateAttendanceRequest": {
             "type": "object",
             "required": [
@@ -1021,7 +1032,10 @@
             ],
             "properties": {
                 "context": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContextItem"
+                    }
                 },
                 "order_index": {
                     "type": "integer"
@@ -1076,7 +1090,6 @@
             "type": "object",
             "required": [
                 "full_name",
-                "organization_id",
                 "password",
                 "user_name"
             ],
@@ -1253,7 +1266,10 @@
             "type": "object",
             "properties": {
                 "context": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContextItem"
+                    }
                 },
                 "created_at": {
                     "type": "string"

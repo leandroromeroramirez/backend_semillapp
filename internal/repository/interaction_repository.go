@@ -2,8 +2,9 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 	"semillapp-backend/internal/domain"
 )
 
@@ -13,10 +14,10 @@ type InteractionRepository interface {
 }
 
 type interactionRepository struct {
-	db *pgxpool.Pool
+	db *sql.DB
 }
 
-func NewInteractionRepository(db *pgxpool.Pool) InteractionRepository {
+func NewInteractionRepository(db *sql.DB) InteractionRepository {
 	return &interactionRepository{db: db}
 }
 
@@ -31,21 +32,26 @@ func (r *interactionRepository) MarkAttendance(ctx context.Context, sessionID st
 		}, nil
 	}
 
-	query := `
-		INSERT INTO attendances (session_id, user_id, status)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (session_id, user_id) 
-		DO UPDATE SET status = EXCLUDED.status
-		RETURNING id, created_at
-	`
-
 	att := &domain.Attendance{
 		SessionID: sessionID,
 		UserID:    req.UserID,
 		Status:    req.Status,
 	}
 
-	err := r.db.QueryRow(ctx, query, sessionID, req.UserID, req.Status).Scan(&att.ID, &att.CreatedAt)
+	newID := uuid.New().String()
+	query := `
+		INSERT INTO attendances (id, session_id, user_id, status)
+		VALUES (?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE status = VALUES(status)
+	`
+	_, err := r.db.ExecContext(ctx, query, newID, sessionID, req.UserID, req.Status)
+	if err != nil {
+		return nil, err
+	}
+
+	// Recuperar el registro final (ID real y creado en base de datos)
+	selectQuery := `SELECT id, created_at FROM attendances WHERE session_id = ? AND user_id = ?`
+	err = r.db.QueryRowContext(ctx, selectQuery, sessionID, req.UserID).Scan(&att.ID, &att.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -65,14 +71,6 @@ func (r *interactionRepository) CreateEvaluation(ctx context.Context, sessionID 
 		}, nil
 	}
 
-	query := `
-		INSERT INTO evaluations (session_id, user_id, notes, rating)
-		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (session_id, user_id) 
-		DO UPDATE SET notes = EXCLUDED.notes, rating = EXCLUDED.rating
-		RETURNING id, created_at
-	`
-
 	eval := &domain.Evaluation{
 		SessionID: sessionID,
 		UserID:    req.UserID,
@@ -80,7 +78,20 @@ func (r *interactionRepository) CreateEvaluation(ctx context.Context, sessionID 
 		Rating:    req.Rating,
 	}
 
-	err := r.db.QueryRow(ctx, query, sessionID, req.UserID, req.Notes, req.Rating).Scan(&eval.ID, &eval.CreatedAt)
+	newID := uuid.New().String()
+	query := `
+		INSERT INTO evaluations (id, session_id, user_id, notes, rating)
+		VALUES (?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE notes = VALUES(notes), rating = VALUES(rating)
+	`
+	_, err := r.db.ExecContext(ctx, query, newID, sessionID, req.UserID, req.Notes, req.Rating)
+	if err != nil {
+		return nil, err
+	}
+
+	// Recuperar el registro final
+	selectQuery := `SELECT id, created_at FROM evaluations WHERE session_id = ? AND user_id = ?`
+	err = r.db.QueryRowContext(ctx, selectQuery, sessionID, req.UserID).Scan(&eval.ID, &eval.CreatedAt)
 	if err != nil {
 		return nil, err
 	}

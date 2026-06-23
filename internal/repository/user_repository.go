@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 	"semillapp-backend/internal/domain"
 )
 
@@ -17,11 +20,11 @@ type UserRepository interface {
 
 // userRepository implementa UserRepository
 type userRepository struct {
-	db *pgxpool.Pool
+	db *sql.DB
 }
 
 // NewUserRepository crea una nueva instancia de UserRepository
-func NewUserRepository(db *pgxpool.Pool) UserRepository {
+func NewUserRepository(db *sql.DB) UserRepository {
 	return &userRepository{db: db}
 }
 
@@ -32,8 +35,8 @@ func (r *userRepository) GetByID(ctx context.Context, id string) (*domain.User, 
 	}
 
 	var user domain.User
-	query := `SELECT id, organization_id, user_name, full_name, avatar_url, created_at, updated_at FROM users WHERE id = $1`
-	err := r.db.QueryRow(ctx, query, id).Scan(
+	query := `SELECT id, organization_id, user_name, full_name, avatar_url, created_at, updated_at FROM users WHERE id = ?`
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&user.ID,
 		&user.OrganizationID,
 		&user.UserName,
@@ -43,6 +46,9 @@ func (r *userRepository) GetByID(ctx context.Context, id string) (*domain.User, 
 		&user.UpdatedAt,
 	)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
 		return nil, err
 	}
 	return &user, nil
@@ -54,8 +60,8 @@ func (r *userRepository) GetByUserName(ctx context.Context, userName string) (*d
 	}
 
 	var user domain.User
-	query := `SELECT id, organization_id, user_name, password, full_name, avatar_url, created_at, updated_at FROM users WHERE user_name = $1`
-	err := r.db.QueryRow(ctx, query, userName).Scan(
+	query := `SELECT id, organization_id, user_name, password, full_name, avatar_url, created_at, updated_at FROM users WHERE user_name = ?`
+	err := r.db.QueryRowContext(ctx, query, userName).Scan(
 		&user.ID,
 		&user.OrganizationID,
 		&user.UserName,
@@ -66,6 +72,9 @@ func (r *userRepository) GetByUserName(ctx context.Context, userName string) (*d
 		&user.UpdatedAt,
 	)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
 		return nil, err
 	}
 	return &user, nil
@@ -77,38 +86,59 @@ func (r *userRepository) Create(ctx context.Context, user *domain.User) error {
 		return nil
 	}
 
-	tx, err := r.db.Begin(ctx)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer tx.Rollback()
+
+	userID := uuid.New().String()
+	now := time.Now()
+
+	user.ID = userID
+	user.CreatedAt = now
+	user.UpdatedAt = now
+
+	// Determinar si hay organización
+	var orgIDToInsert interface{}
+	hasOrg := false
+	if user.OrganizationID != nil && *user.OrganizationID != "" {
+		orgIDToInsert = *user.OrganizationID
+		hasOrg = true
+	} else {
+		orgIDToInsert = nil
+	}
 
 	userQuery := `
 		INSERT INTO users (id, organization_id, user_name, password, full_name, avatar_url)
-		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
-		RETURNING id, created_at, updated_at
+		VALUES (?, ?, ?, ?, ?, ?)
 	`
-	err = tx.QueryRow(ctx, userQuery,
-		user.OrganizationID,
+	_, err = tx.ExecContext(ctx, userQuery,
+		user.ID,
+		orgIDToInsert,
 		user.UserName,
 		user.Password,
 		user.FullName,
 		user.AvatarURL,
-	).Scan(&user.ID, &user.CreatedAt, &user.UpdatedAt)
+	)
 	if err != nil {
 		return err
 	}
 
-	memberQuery := `
-		INSERT INTO organization_members (organization_id, user_id, role)
-		VALUES ($1, $2, 'led')
-	`
-	_, err = tx.Exec(ctx, memberQuery, user.OrganizationID, user.ID)
-	if err != nil {
-		return err
+	if hasOrg {
+		memberID := uuid.New().String()
+		memberQuery := `
+			INSERT INTO organization_members (id, organization_id, user_id, role)
+			VALUES (?, ?, ?, 'led')
+		`
+		_, err = tx.ExecContext(ctx, memberQuery, memberID, *user.OrganizationID, user.ID)
+		if err != nil {
+			return err
+		}
 	}
 
-	return tx.Commit(ctx)
+	return tx.Commit()
+
 }
 
 func (r *userRepository) ListByOrganization(ctx context.Context, orgID string) ([]domain.UserSummary, error) {
@@ -123,10 +153,10 @@ func (r *userRepository) ListByOrganization(ctx context.Context, orgID string) (
 	query := `
 		SELECT id, full_name
 		FROM users
-		WHERE organization_id = $1
+		WHERE organization_id = ?
 		ORDER BY full_name ASC
 	`
-	rows, err := r.db.Query(ctx, query, orgID)
+	rows, err := r.db.QueryContext(ctx, query, orgID)
 	if err != nil {
 		return nil, err
 	}

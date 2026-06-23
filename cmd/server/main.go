@@ -26,15 +26,15 @@ func main() {
 
 	// 2. Inicializar Conexiones
 	ctx := context.Background()
-	db, err := storage.NewPostgresDB(ctx, cfg.SupabaseDBUrl)
+	db, err := storage.NewMySQLDB(ctx, cfg.MariaDBUrl)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
-	log.Println("Successfully connected to Supabase PostgreSQL!")
+	log.Println("Successfully connected to MariaDB/MySQL!")
 
 	// Configurar router (las dependencias se inyectan dentro temporalmente)
-	mux := routes.SetupRouter(db.Pool)
+	mux := routes.SetupRouter(db.DB)
 
 	// 3. Arrancar el Servidor
 	if err := http.ListenAndServe(":"+cfg.Port, mux); err != nil {

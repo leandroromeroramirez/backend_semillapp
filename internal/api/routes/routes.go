@@ -1,9 +1,9 @@
 package routes
 
 import (
+	"database/sql"
 	"net/http"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	httpSwagger "github.com/swaggo/http-swagger"
 	_ "semillapp-backend/docs"
 
@@ -14,7 +14,7 @@ import (
 )
 
 // SetupRouter configura y retorna el router HTTP principal
-func SetupRouter(db *pgxpool.Pool) *http.ServeMux {
+func SetupRouter(db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// Inyectar dependencias

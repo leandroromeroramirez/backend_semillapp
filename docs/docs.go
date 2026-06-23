@@ -943,6 +943,17 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.ContextItem": {
+            "type": "object",
+            "properties": {
+                "details": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.CreateAttendanceRequest": {
             "type": "object",
             "required": [
@@ -1027,7 +1038,10 @@ const docTemplate = `{
             ],
             "properties": {
                 "context": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContextItem"
+                    }
                 },
                 "order_index": {
                     "type": "integer"
@@ -1082,7 +1096,6 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "full_name",
-                "organization_id",
                 "password",
                 "user_name"
             ],
@@ -1259,7 +1272,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "context": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContextItem"
+                    }
                 },
                 "created_at": {
                     "type": "string"

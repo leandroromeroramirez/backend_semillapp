@@ -8,8 +8,8 @@ import (
 
 // Config almacena la configuración de la aplicación
 type Config struct {
-	Port          string
-	SupabaseDBUrl string
+	Port       string
+	MariaDBUrl string
 }
 
 // LoadConfig lee la configuración de las variables de entorno
@@ -21,13 +21,13 @@ func LoadConfig() *Config {
 		port = "8080"
 	}
 
-	dbUrl := os.Getenv("SUPABASE_DB_URL")
+	dbUrl := os.Getenv("MARIADB_DB_URL")
 	if dbUrl == "" {
-		dbUrl = "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+		dbUrl = "root:root@tcp(127.0.0.1:3306)/semillapp?parseTime=true"
 	}
 
 	return &Config{
-		Port:          port,
-		SupabaseDBUrl: dbUrl,
+		Port:       port,
+		MariaDBUrl: dbUrl,
 	}
 }

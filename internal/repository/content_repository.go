@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 	"semillapp-backend/internal/domain"
 )
 
@@ -18,10 +20,10 @@ type ContentRepository interface {
 }
 
 type contentRepository struct {
-	db *pgxpool.Pool
+	db *sql.DB
 }
 
-func NewContentRepository(db *pgxpool.Pool) ContentRepository {
+func NewContentRepository(db *sql.DB) ContentRepository {
 	return &contentRepository{db: db}
 }
 
@@ -37,20 +39,24 @@ func (r *contentRepository) CreateProgram(ctx context.Context, orgID string, p *
 		}, nil
 	}
 
-	query := `
-		INSERT INTO programs (organization_id, title, description, order_index)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at, updated_at
-	`
+	progID := uuid.New().String()
+	now := time.Now()
+
 	prog := &domain.Program{
+		ID:             progID,
 		OrganizationID: orgID,
 		Title:          p.Title,
 		Description:    p.Description,
 		OrderIndex:     p.OrderIndex,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 
-	err := r.db.QueryRow(ctx, query, orgID, p.Title, p.Description, p.OrderIndex).
-		Scan(&prog.ID, &prog.CreatedAt, &prog.UpdatedAt)
+	query := `
+		INSERT INTO programs (id, organization_id, title, description, order_index)
+		VALUES (?, ?, ?, ?, ?)
+	`
+	_, err := r.db.ExecContext(ctx, query, prog.ID, prog.OrganizationID, prog.Title, prog.Description, prog.OrderIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +69,8 @@ func (r *contentRepository) ListPrograms(ctx context.Context, orgID string) ([]d
 		return []domain.Program{}, nil
 	}
 
-	query := `SELECT id, organization_id, title, description, order_index, created_at, updated_at FROM programs WHERE organization_id = $1 ORDER BY order_index ASC`
-	rows, err := r.db.Query(ctx, query, orgID)
+	query := `SELECT id, organization_id, title, description, order_index, created_at, updated_at FROM programs WHERE organization_id = ? ORDER BY order_index ASC`
+	rows, err := r.db.QueryContext(ctx, query, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,11 +96,11 @@ func (r *contentRepository) ListProgramsByUserRole(ctx context.Context, orgID st
 		SELECT DISTINCT p.id, p.organization_id, p.title, p.description, p.order_index, p.created_at, p.updated_at
 		FROM programs p
 		JOIN groups g ON g.program_id = p.id
-		WHERE p.organization_id = $1 
-		  AND (g.led_user_id = $2 OR g.apoyo_user_id = $2)
+		WHERE p.organization_id = ? 
+		  AND (g.led_user_id = ? OR g.apoyo_user_id = ?)
 		ORDER BY p.order_index ASC
 	`
-	rows, err := r.db.Query(ctx, query, orgID, userID)
+	rows, err := r.db.QueryContext(ctx, query, orgID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -123,20 +129,24 @@ func (r *contentRepository) CreateStudy(ctx context.Context, s *domain.CreateStu
 		}, nil
 	}
 
-	query := `
-		INSERT INTO studies (program_id, title, description, order_index)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at, updated_at
-	`
+	studyID := uuid.New().String()
+	now := time.Now()
+
 	study := &domain.Study{
+		ID:          studyID,
 		ProgramID:   s.ProgramID,
 		Title:       s.Title,
 		Description: s.Description,
 		OrderIndex:  s.OrderIndex,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 
-	err := r.db.QueryRow(ctx, query, s.ProgramID, s.Title, s.Description, s.OrderIndex).
-		Scan(&study.ID, &study.CreatedAt, &study.UpdatedAt)
+	query := `
+		INSERT INTO studies (id, program_id, title, description, order_index)
+		VALUES (?, ?, ?, ?, ?)
+	`
+	_, err := r.db.ExecContext(ctx, query, study.ID, study.ProgramID, study.Title, study.Description, study.OrderIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -156,20 +166,24 @@ func (r *contentRepository) CreatePericope(ctx context.Context, p *domain.Create
 		}, nil
 	}
 
-	query := `
-		INSERT INTO pericopes (study_id, title, context, order_index)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at, updated_at
-	`
+	pericopeID := uuid.New().String()
+	now := time.Now()
+
 	pericope := &domain.Pericope{
+		ID:         pericopeID,
 		StudyID:    p.StudyID,
 		Title:      p.Title,
 		Context:    p.Context,
 		OrderIndex: p.OrderIndex,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 
-	err := r.db.QueryRow(ctx, query, p.StudyID, p.Title, p.Context, p.OrderIndex).
-		Scan(&pericope.ID, &pericope.CreatedAt, &pericope.UpdatedAt)
+	query := `
+		INSERT INTO pericopes (id, study_id, title, context, order_index)
+		VALUES (?, ?, ?, ?, ?)
+	`
+	_, err := r.db.ExecContext(ctx, query, pericope.ID, pericope.StudyID, pericope.Title, pericope.Context, pericope.OrderIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -189,20 +203,24 @@ func (r *contentRepository) CreateVerse(ctx context.Context, v *domain.CreateVer
 		}, nil
 	}
 
-	query := `
-		INSERT INTO verses (pericope_id, reference, text, order_index)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, created_at, updated_at
-	`
+	verseID := uuid.New().String()
+	now := time.Now()
+
 	verse := &domain.Verse{
+		ID:         verseID,
 		PericopeID: v.PericopeID,
 		Reference:  v.Reference,
 		Text:       v.Text,
 		OrderIndex: v.OrderIndex,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 
-	err := r.db.QueryRow(ctx, query, v.PericopeID, v.Reference, v.Text, v.OrderIndex).
-		Scan(&verse.ID, &verse.CreatedAt, &verse.UpdatedAt)
+	query := `
+		INSERT INTO verses (id, pericope_id, reference, text, order_index)
+		VALUES (?, ?, ?, ?, ?)
+	`
+	_, err := r.db.ExecContext(ctx, query, verse.ID, verse.PericopeID, verse.Reference, verse.Text, verse.OrderIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -228,10 +246,10 @@ func (r *contentRepository) ListStudiesByProgram(ctx context.Context, orgID stri
 		SELECT s.id, s.program_id, s.title, s.description, s.order_index, s.created_at, s.updated_at
 		FROM studies s
 		JOIN programs p ON s.program_id = p.id
-		WHERE s.program_id = $1 AND p.organization_id = $2
+		WHERE s.program_id = ? AND p.organization_id = ?
 		ORDER BY s.order_index ASC
 	`
-	rows, err := r.db.Query(ctx, query, programID, orgID)
+	rows, err := r.db.QueryContext(ctx, query, programID, orgID)
 	if err != nil {
 		return nil, err
 	}

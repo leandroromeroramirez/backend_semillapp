@@ -210,3 +210,36 @@
 - **Middleware**: Se revirtió el cambio en `TenantMiddleware` en `internal/api/middleware/tenant.go`. La organización ahora se requiere y se extrae únicamente de la cabecera `X-Organization-ID` (`400 Se requiere X-Organization-ID` si está ausente).
 - **Capa HTTP y Rutas**: Se eliminó el parámetro de consulta `organization_id` en las anotaciones Swagger del handler `ListGroups` en `GroupHandler`. Los parámetros documentados oficiales ahora son la cabecera obligatoria `X-Organization-ID` y el parámetro de consulta opcional `led_user_id`.
 - **Documentación (Swagger)**: Se regeneró la especificación Swagger (`docs.go`, `swagger.json`, `swagger.yaml`).
+
+### [IMPL_AGNT_EVNT] — Migración de Base de Datos PostgreSQL a MariaDB/MySQL (Hostinger)
+- **Fecha de Ejecución:** 2026-06-23
+# Implementación: Soporte y Migración Completa a MariaDB / MySQL
+
+- **Objetivo:** Permitir el despliegue del backend de Go en un entorno MariaDB de Hostinger utilizando las credenciales provistas.
+- **Cambios Realizados:**
+  - Se instaló la dependencia del driver de MySQL/MariaDB `github.com/go-sql-driver/mysql` y la librería `github.com/google/uuid` para resolver UUIDs en la aplicación.
+  - Se creó el adaptador de base de datos `internal/storage/mysql.go` basado en `*sql.DB` nativo de Go y se eliminaron los adaptadores obsoletos de Postgres.
+  - Se modificaron `cmd/server/main.go` y `internal/api/routes/routes.go` para usar la inyección de dependencias de `*sql.DB`.
+  - Se actualizó `internal/config/config.go` para cargar la DSN de MySQL desde `MARIADB_DB_URL` en el archivo `.env`.
+  - Se refactorizaron todos los repositorios (`organization_repository`, `user_repository`, `group_repository`, `content_repository` y `interaction_repository`) reemplazando placeholders `$1` por `?`, implementando `ON DUPLICATE KEY UPDATE` para MariaDB, y simulando el comportamiento de `RETURNING` mediante consultas inmediatas.
+  - Se ejecutaron las pruebas unitarias y de integración satisfactoriamente tras la refactorización.
+
+### [IMPL_AGNT_EVNT] — Opcionalidad de Organización en Registro de Usuarios
+- **Fecha de Ejecución:** 2026-06-23
+# Implementación: Reestructuración de Creación de Usuarios sin Organización
+
+- **Objetivo:** Permitir registrar un usuario inicial sin organización para resolver el bloqueo del token ("el huevo o la gallina") y posibilitar la posterior creación de organizaciones asociando automáticamente al creador.
+- **Cambios Realizados:**
+  - **Modelos:** Se cambió la columna `OrganizationID` en `User`, `CreateUserRequest` y `CreateUserResponse` de `string` a `*string` en `internal/domain/models.go`, y se removió la restricción `binding:"required"` del request.
+  - **Persistencia (UserRepository):** Se ajustó `Create` en `user_repository.go` para insertar `NULL` en `organization_id` cuando es omitido en el request y evitar insertar membresías inválidas en `organization_members`.
+  - **Persistencia (OrganizationRepository):** Se modificó `Create` en `organization_repository.go` para que al crearse una organización, se actualice automáticamente el perfil del usuario creador vinculándolo con su nueva `organization_id`.
+  - **Verificación:** Compilación del proyecto exitosa y 100% de la suite de pruebas unitarias validada en verde.
+
+### [BUG_FIX_EVNT] — Corrección en Sintaxis de Inserción de Organización
+- **Fecha de Ejecución:** 2026-06-23
+# Corrección: Column Count Mismatch en organizations INSERT
+
+- **Descripción del Fallo:** Al intentar crear una organización (`POST /api/v1/organizations`), la petición devolvía un código `500` con el mensaje `"Error interno al crear organización"`. Esto era debido a una incoherencia sintáctica en la consulta SQL `orgQuery` en `organization_repository.go` donde se definían 3 columnas (`id`, `name`, `slug`) pero solo se pasaban 2 placeholders `(?, ?)`.
+- **Cambios Realizados:**
+  - **Persistencia (OrganizationRepository):** Se corrigió la consulta SQL de inserción agregando el tercer placeholder faltante (`VALUES (?, ?, ?)`).
+- **Verificación:** El proyecto compila correctamente y la inserción se realiza de forma exitosa en el motor de base de datos MariaDB.

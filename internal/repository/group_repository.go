@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 	"semillapp-backend/internal/domain"
 )
 
@@ -13,10 +15,10 @@ type GroupRepository interface {
 }
 
 type groupRepository struct {
-	db *pgxpool.Pool
+	db *sql.DB
 }
 
-func NewGroupRepository(db *pgxpool.Pool) GroupRepository {
+func NewGroupRepository(db *sql.DB) GroupRepository {
 	return &groupRepository{db: db}
 }
 
@@ -32,24 +34,40 @@ func (r *groupRepository) CreateGroup(ctx context.Context, orgID string, p *doma
 		}, nil
 	}
 
-	query := `
-		INSERT INTO groups (organization_id, name, led_user_id, apoyo_user_id, program_id, study_id, meeting_address, meeting_day_of_week)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, is_active, created_at, updated_at
-	`
+	groupID := uuid.New().String()
+	now := time.Now()
+
 	grp := &domain.Group{
+		ID:               groupID,
 		OrganizationID:   orgID,
 		Name:             p.Name,
 		LEDUserID:        p.LEDUserID,
 		ApoyoUserID:      p.ApoyoUserID,
 		ProgramID:        p.ProgramID,
 		StudyID:          p.StudyID,
+		CurrentPericopeID: nil,
 		MeetingAddress:   p.MeetingAddress,
 		MeetingDayOfWeek: p.MeetingDayOfWeek,
+		IsActive:         true,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 
-	err := r.db.QueryRow(ctx, query, orgID, p.Name, p.LEDUserID, p.ApoyoUserID, p.ProgramID, p.StudyID, p.MeetingAddress, p.MeetingDayOfWeek).
-		Scan(&grp.ID, &grp.IsActive, &grp.CreatedAt, &grp.UpdatedAt)
+	query := `
+		INSERT INTO groups (id, organization_id, name, led_user_id, apoyo_user_id, program_id, study_id, meeting_address, meeting_day_of_week)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`
+	_, err := r.db.ExecContext(ctx, query,
+		grp.ID,
+		grp.OrganizationID,
+		grp.Name,
+		grp.LEDUserID,
+		grp.ApoyoUserID,
+		grp.ProgramID,
+		grp.StudyID,
+		grp.MeetingAddress,
+		grp.MeetingDayOfWeek,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -92,14 +110,14 @@ func (r *groupRepository) ListGroups(ctx context.Context, orgID string, ledUserI
 	var args []interface{}
 
 	if ledUserID != "" {
-		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND led_user_id = $2 AND is_active = true ORDER BY created_at DESC`
+		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = ? AND led_user_id = ? AND is_active = true ORDER BY created_at DESC`
 		args = []interface{}{orgID, ledUserID}
 	} else {
-		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = $1 AND is_active = true ORDER BY created_at DESC`
+		query = `SELECT id, organization_id, name, led_user_id, apoyo_user_id, is_active, created_at, updated_at FROM groups WHERE organization_id = ? AND is_active = true ORDER BY created_at DESC`
 		args = []interface{}{orgID}
 	}
 
-	rows, err := r.db.Query(ctx, query, args...)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
