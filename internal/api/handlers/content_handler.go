@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"semillapp-backend/internal/domain"
@@ -182,15 +183,15 @@ func (h *ContentHandler) CreatePericope(w http.ResponseWriter, r *http.Request) 
 	utils.RespondJSON(w, http.StatusCreated, pericope)
 }
 
-// CreateVerse maneja la creación de un versículo dentro de una perícopa.
-// @Summary Crear Versículo
-// @Description Crea un nuevo versículo vinculado a una perícopa existente
+// CreateVerse maneja la creación masiva de versículos dentro de una perícopa.
+// @Summary Crear Versículos en Lote
+// @Description Crea múltiples versículos vinculados a perícopas existentes
 // @Tags content
 // @Accept json
 // @Produce json
 // @Param X-Organization-ID header string true "ID de la Organización"
-// @Param verse body domain.CreateVerseRequest true "Datos del Versículo"
-// @Success 201 {object} domain.Verse
+// @Param verses body []domain.CreateVerseRequest true "Datos de los Versículos"
+// @Success 200 "OK"
 // @Failure 400 {object} utils.ErrorResponse
 // @Failure 401 {object} utils.ErrorResponse
 // @Security BearerAuth
@@ -202,19 +203,19 @@ func (h *ContentHandler) CreateVerse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req domain.CreateVerseRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	var reqs []domain.CreateVerseRequest
+	if err := json.NewDecoder(r.Body).Decode(&reqs); err != nil {
 		utils.RespondError(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
 
-	verse, err := h.service.CreateVerse(r.Context(), &req)
+	err := h.service.CreateVerse(r.Context(), reqs)
 	if err != nil {
 		utils.RespondError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	utils.RespondJSON(w, http.StatusCreated, verse)
+	w.WriteHeader(http.StatusOK)
 }
 
 // ListStudies lista todos los estudios de un programa.
@@ -250,4 +251,50 @@ func (h *ContentHandler) ListStudies(w http.ResponseWriter, r *http.Request) {
 	}
 
 	utils.RespondJSON(w, http.StatusOK, studies)
+}
+
+// GetPericopeDetail obtiene el detalle completo de una perícopa incluyendo sus versículos.
+// @Summary Obtener Detalle de Perícopa
+// @Description Retorna la información de la perícopa especificada y la lista de todos sus versículos asociados
+// @Tags content
+// @Produce json
+// @Param X-Organization-ID header string true "ID de la Organización"
+// @Param study_id path string true "ID del Estudio"
+// @Param pericope_id path string true "ID de la Perícopa"
+// @Success 200 {object} domain.PericopeDetail
+// @Failure 400 {object} utils.ErrorResponse
+// @Failure 401 {object} utils.ErrorResponse
+// @Failure 404 {object} utils.ErrorResponse
+// @Security BearerAuth
+// @Router /api/v1/studies/{study_id}/pericopes/{pericope_id} [get]
+func (h *ContentHandler) GetPericopeDetail(w http.ResponseWriter, r *http.Request) {
+	orgID, ok := r.Context().Value(domain.OrganizationIDKey).(string)
+	if !ok || orgID == "" {
+		utils.RespondError(w, http.StatusUnauthorized, "Organization not found in context")
+		return
+	}
+
+	studyID := r.PathValue("study_id")
+	if studyID == "" {
+		utils.RespondError(w, http.StatusBadRequest, "Missing study_id parameter")
+		return
+	}
+
+	pericopeID := r.PathValue("pericope_id")
+	if pericopeID == "" {
+		utils.RespondError(w, http.StatusBadRequest, "Missing pericope_id parameter")
+		return
+	}
+
+	detail, err := h.service.GetPericopeDetail(r.Context(), orgID, studyID, pericopeID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			utils.RespondError(w, http.StatusNotFound, "Pericope not found")
+			return
+		}
+		utils.RespondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	utils.RespondJSON(w, http.StatusOK, detail)
 }

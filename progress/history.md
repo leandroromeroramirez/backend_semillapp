@@ -243,3 +243,41 @@
 - **Cambios Realizados:**
   - **Persistencia (OrganizationRepository):** Se corrigió la consulta SQL de inserción agregando el tercer placeholder faltante (`VALUES (?, ?, ?)`).
 - **Verificación:** El proyecto compila correctamente y la inserción se realiza de forma exitosa en el motor de base de datos MariaDB.
+
+### [IMPL_AGNT_EVNT] — Creación Masiva de Versículos (bulk_create_verses)
+- **Fecha de Ejecución:** 2026-06-26
+# Implementación: Creación Masiva de Versículos (POST /api/v1/verses)
+
+- **Objetivo:** Cambiar el endpoint POST `/api/v1/verses` para aceptar un lote/arreglo de versículos en lugar de un único objeto y retornar HTTP 200 OK sin cuerpo en caso de éxito.
+- **Cambios Realizados:**
+  - **Repositorio:** Modificada la interfaz `ContentRepository` e implementada la inserción masiva en lote dentro de una transacción SQL (`r.db.BeginTx`) de manera atómica para mayor eficiencia y consistencia.
+  - **Servicio:** Modificada la interfaz `ContentService` para realizar validaciones estructurales de los campos obligatorios en cada elemento de la petición masiva antes de delegar al repositorio.
+  - **Handler HTTP:** Modificado `CreateVerse` en `ContentHandler` para decodificar un array de tipo `[]domain.CreateVerseRequest`, invocar al servicio y responder escribiendo un status `200 OK` limpio en el header (sin body de respuesta).
+  - **Pruebas:** Modificado `TestContentHandler_CreateVerse` en `content_handler_test.go` para verificar la inserción en lote exitosa (HTTP 200 OK), el comportamiento con payloads vacíos (HTTP 400 Bad Request) y peticiones no autorizadas (HTTP 401 Unauthorized).
+  - **Documentación:** Re-generada la especificación de Swagger mediante `swag init` y actualizado `docs/endpoints_list.json`.
+- **Verificación:** Ejecutada toda la suite de pruebas locales con detector de carrera activo (`go test -v -race ./...`), finalizando todo con éxito en verde.
+
+### [BUG_FIX_EVNT] — Corrección Clave Foránea en Inserción de Versículos
+- **Fecha de Ejecución:** 2026-06-26
+# Corrección: Error de Clave Foránea fk_verse_pericope (MySQL Error 1452)
+
+- **Descripción del Fallo:** Al intentar enviar versículos asociados a perícopas con un `pericope_id` no existente, MariaDB/MySQL fallaba con un error de integridad referencial crudo (Error 1452).
+- **Cambios Realizados:**
+  - **Repositorio:** Se agregó pre-validación de existencia de perícopas en `CreateVerse` de `content_repository.go`. Para cada `pericope_id` único, se ejecuta una consulta ligera de comprobación (`SELECT id FROM pericopes`). Si se detecta una perícopa no registrada, se detiene la transacción y se retorna un error claro del dominio (`pericope not found: <UUID>`), previniendo errores crudos de la base de datos a nivel HTTP.
+- **Verificación:** Pruebas de integración del backend compiladas y validadas con éxito.
+
+### [IMPL_AGNT_EVNT] — Obtener Detalle Completo de Perícopa (get_all_data_pericope)
+- **Fecha de Ejecución:** 2026-06-26
+# Implementación: Obtener Detalle Completo de Perícopa (GET /api/v1/studies/{study_id}/pericopes/{pericope_id})
+
+- **Objetivo:** Crear un endpoint REST unificado para obtener toda la información de una perícopa con todos sus versículos relacionados en un solo payload JSON.
+- **Cambios Realizados:**
+  - **Modelos:** Declarada la estructura `PericopeDetail` en `internal/domain/models.go` uniendo datos de la perícopa con `Verses []Verse`.
+  - **Repositorio:** Implementado `GetPericopeDetail` en `internal/repository/content_repository.go` utilizando un `JOIN` con validación multi-tenant para asegurar que los recursos pertenezcan a la organización del usuario autenticado (`orgID`).
+  - **Servicios:** Añadido `GetPericopeDetail` en `internal/service/content_service.go` validando la presencia obligatoria de los IDs de organización, estudio y perícopa.
+  - **Handler HTTP:** Implementado `GetPericopeDetail` en `internal/api/handlers/content_handler.go` leyendo los path parameters y retornando el objeto unificado (o HTTP 404 si no se encuentra).
+  - **Rutas:** Registrada la ruta `GET /api/v1/studies/{study_id}/pericopes/{pericope_id}` en `internal/api/routes/routes.go` protegida por `AuthMiddleware` y `TenantMiddleware`.
+  - **Pruebas:** Añadido `TestContentHandler_GetPericopeDetail` en `content_handler_test.go` cubriendo éxito y fallos (HTTP 400, 401 y 404).
+  - **Documentación:** Re-generado Swagger (`swag init`) y actualizado `docs/endpoints_list.json`.
+- **Verificación:** Pruebas unitarias e integración en verde.
+

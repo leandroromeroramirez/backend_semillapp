@@ -675,6 +675,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/studies/{study_id}/pericopes/{pericope_id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Retorna la información de la perícopa especificada y la lista de todos sus versículos asociados",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "content"
+                ],
+                "summary": "Obtener Detalle de Perícopa",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID de la Organización",
+                        "name": "X-Organization-ID",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID del Estudio",
+                        "name": "study_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID de la Perícopa",
+                        "name": "pericope_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.PericopeDetail"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/users": {
             "get": {
                 "description": "Retorna la lista de usuarios (ID y nombre completo) pertenecientes a la organización activa",
@@ -861,7 +927,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Crea un nuevo versículo vinculado a una perícopa existente",
+                "description": "Crea múltiples versículos vinculados a perícopas existentes",
                 "consumes": [
                     "application/json"
                 ],
@@ -871,7 +937,7 @@ const docTemplate = `{
                 "tags": [
                     "content"
                 ],
-                "summary": "Crear Versículo",
+                "summary": "Crear Versículos en Lote",
                 "parameters": [
                     {
                         "type": "string",
@@ -881,21 +947,21 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Datos del Versículo",
-                        "name": "verse",
+                        "description": "Datos de los Versículos",
+                        "name": "verses",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.CreateVerseRequest"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.CreateVerseRequest"
+                            }
                         }
                     }
                 ],
                 "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/domain.Verse"
-                        }
+                    "200": {
+                        "description": "OK"
                     },
                     "400": {
                         "description": "Bad Request",
@@ -1294,6 +1360,41 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "domain.PericopeDetail": {
+            "type": "object",
+            "properties": {
+                "context": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.ContextItem"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "order_index": {
+                    "type": "integer"
+                },
+                "study_id": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "verses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.Verse"
+                    }
                 }
             }
         },

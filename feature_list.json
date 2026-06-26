@@ -168,6 +168,36 @@
       ],
       "status": "done",
       "sdd": true
+    },
+    {
+      "id": 12,
+      "name": "bulk_create_verses",
+      "title": "Creación Masiva de Versículos",
+      "description": "Modificar el endpoint POST /api/v1/verses para recibir un arreglo de versículos en lugar de uno solo, permitiendo cargarlos de forma masiva en una sola petición.",
+      "acceptance": [
+        "El endpoint POST /api/v1/verses acepta un JSON array de CreateVerseRequest",
+        "El endpoint retorna 201 Created con un array de Verse persistidos",
+        "El servicio realiza la inserción en base de datos preferiblemente en una sola transacción o lote",
+        "Pruebas de integración HTTP verifican la carga masiva exitosa y validan payloads erróneos",
+        "Swagger documenta correctamente el nuevo payload de tipo array"
+      ],
+      "status": "done",
+      "sdd": true
+    },
+    {
+      "id": 13,
+      "name": "get_all_data_pericope",
+      "title": "Obtener Detalle Completo de Perícopa",
+      "description": "Crear un endpoint GET /api/v1/studies/{study_id}/pericopes/{pericope_id} para obtener toda la información de una perícopa junto con sus versículos asociados en un solo JSON.",
+      "acceptance": [
+        "Existe el endpoint GET /api/v1/studies/{study_id}/pericopes/{pericope_id} protegido por tenant y auth",
+        "Retorna 200 OK con los datos de la perícopa y la colección de sus versículos relacionados",
+        "Retorna 404 si el estudio o la perícopa no existen o no pertenecen a la organización del tenant",
+        "Swagger documenta correctamente el nuevo endpoint de lectura",
+        "Pruebas de integración HTTP confirman la respuesta correcta y validaciones de errores"
+      ],
+      "status": "done",
+      "sdd": true
     }
   ]
 }

@@ -253,6 +253,29 @@ definitions:
       updated_at:
         type: string
     type: object
+  domain.PericopeDetail:
+    properties:
+      context:
+        items:
+          $ref: '#/definitions/domain.ContextItem'
+        type: array
+      created_at:
+        type: string
+      id:
+        type: string
+      order_index:
+        type: integer
+      study_id:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      verses:
+        items:
+          $ref: '#/definitions/domain.Verse'
+        type: array
+    type: object
   domain.Program:
     properties:
       created_at:
@@ -774,6 +797,50 @@ paths:
       summary: Crear Estudio
       tags:
       - content
+  /api/v1/studies/{study_id}/pericopes/{pericope_id}:
+    get:
+      description: Retorna la información de la perícopa especificada y la lista de
+        todos sus versículos asociados
+      parameters:
+      - description: ID de la Organización
+        in: header
+        name: X-Organization-ID
+        required: true
+        type: string
+      - description: ID del Estudio
+        in: path
+        name: study_id
+        required: true
+        type: string
+      - description: ID de la Perícopa
+        in: path
+        name: pericope_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.PericopeDetail'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Obtener Detalle de Perícopa
+      tags:
+      - content
   /api/v1/users:
     get:
       description: Retorna la lista de usuarios (ID y nombre completo) pertenecientes
@@ -897,26 +964,26 @@ paths:
     post:
       consumes:
       - application/json
-      description: Crea un nuevo versículo vinculado a una perícopa existente
+      description: Crea múltiples versículos vinculados a perícopas existentes
       parameters:
       - description: ID de la Organización
         in: header
         name: X-Organization-ID
         required: true
         type: string
-      - description: Datos del Versículo
+      - description: Datos de los Versículos
         in: body
-        name: verse
+        name: verses
         required: true
         schema:
-          $ref: '#/definitions/domain.CreateVerseRequest'
+          items:
+            $ref: '#/definitions/domain.CreateVerseRequest'
+          type: array
       produces:
       - application/json
       responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/domain.Verse'
+        "200":
+          description: OK
         "400":
           description: Bad Request
           schema:
@@ -927,7 +994,7 @@ paths:
             $ref: '#/definitions/utils.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Crear Versículo
+      summary: Crear Versículos en Lote
       tags:
       - content
 securityDefinitions:

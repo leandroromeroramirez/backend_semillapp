@@ -15,7 +15,8 @@ type ContentService interface {
 	CreateStudy(ctx context.Context, req *domain.CreateStudyRequest) (*domain.Study, error)
 	ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error)
 	CreatePericope(ctx context.Context, req *domain.CreatePericopeRequest) (*domain.Pericope, error)
-	CreateVerse(ctx context.Context, req *domain.CreateVerseRequest) (*domain.Verse, error)
+	CreateVerse(ctx context.Context, reqs []domain.CreateVerseRequest) error
+	GetPericopeDetail(ctx context.Context, orgID string, studyID string, pericopeID string) (*domain.PericopeDetail, error)
 }
 
 type contentService struct {
@@ -71,17 +72,24 @@ func (s *contentService) CreatePericope(ctx context.Context, req *domain.CreateP
 	return s.repo.CreatePericope(ctx, req)
 }
 
-func (s *contentService) CreateVerse(ctx context.Context, req *domain.CreateVerseRequest) (*domain.Verse, error) {
-	if req.PericopeID == "" {
-		return nil, errors.New("pericope_id is required")
+func (s *contentService) CreateVerse(ctx context.Context, reqs []domain.CreateVerseRequest) error {
+	if len(reqs) == 0 {
+		return errors.New("verses list cannot be empty")
 	}
-	if req.Reference == "" {
-		return nil, errors.New("reference is required")
+
+	for _, req := range reqs {
+		if req.PericopeID == "" {
+			return errors.New("pericope_id is required for all verses")
+		}
+		if req.Reference == "" {
+			return errors.New("reference is required for all verses")
+		}
+		if req.Text == "" {
+			return errors.New("text is required for all verses")
+		}
 	}
-	if req.Text == "" {
-		return nil, errors.New("text is required")
-	}
-	return s.repo.CreateVerse(ctx, req)
+
+	return s.repo.CreateVerse(ctx, reqs)
 }
 
 func (s *contentService) ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error) {
@@ -92,4 +100,17 @@ func (s *contentService) ListStudiesByProgram(ctx context.Context, orgID string,
 		return nil, errors.New("program_id is required")
 	}
 	return s.repo.ListStudiesByProgram(ctx, orgID, programID)
+}
+
+func (s *contentService) GetPericopeDetail(ctx context.Context, orgID string, studyID string, pericopeID string) (*domain.PericopeDetail, error) {
+	if orgID == "" {
+		return nil, errors.New("organization_id is required")
+	}
+	if studyID == "" {
+		return nil, errors.New("study_id is required")
+	}
+	if pericopeID == "" {
+		return nil, errors.New("pericope_id is required")
+	}
+	return s.repo.GetPericopeDetail(ctx, orgID, studyID, pericopeID)
 }

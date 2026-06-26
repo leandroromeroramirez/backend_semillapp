@@ -38,19 +38,19 @@ func (r *groupRepository) CreateGroup(ctx context.Context, orgID string, p *doma
 	now := time.Now()
 
 	grp := &domain.Group{
-		ID:               groupID,
-		OrganizationID:   orgID,
-		Name:             p.Name,
-		LEDUserID:        p.LEDUserID,
-		ApoyoUserID:      p.ApoyoUserID,
-		ProgramID:        p.ProgramID,
-		StudyID:          p.StudyID,
+		ID:                groupID,
+		OrganizationID:    orgID,
+		Name:              p.Name,
+		LEDUserID:         p.LEDUserID,
+		ApoyoUserID:       p.ApoyoUserID,
+		ProgramID:         p.ProgramID,
+		StudyID:           p.StudyID,
 		CurrentPericopeID: nil,
-		MeetingAddress:   p.MeetingAddress,
-		MeetingDayOfWeek: p.MeetingDayOfWeek,
-		IsActive:         true,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		MeetingAddress:    p.MeetingAddress,
+		MeetingDayOfWeek:  p.MeetingDayOfWeek,
+		IsActive:          true,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 
 	query := `

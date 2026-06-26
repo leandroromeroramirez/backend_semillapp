@@ -71,6 +71,9 @@ func SetupRouter(db *sql.DB) *http.ServeMux {
 	protectedListStudies := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListStudies)))
 	mux.Handle("GET /api/v1/programs/{program_id}/studies", protectedListStudies)
 
+	protectedGetPericopeDetail := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.GetPericopeDetail)))
+	mux.Handle("GET /api/v1/studies/{study_id}/pericopes/{pericope_id}", protectedGetPericopeDetail)
+
 	protectedListProgramsByUser := middleware.AuthMiddleware(middleware.TenantMiddleware(orgRepo)(http.HandlerFunc(contentHandler.ListProgramsByUserRole)))
 	mux.Handle("GET /api/v1/users/{user_id}/programs", protectedListProgramsByUser)
 

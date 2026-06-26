@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-
 // Organization representa una iglesia o entidad multi-tenant.
 type Organization struct {
 	ID        string    `json:"id" db:"id"`
@@ -172,13 +171,25 @@ type Pericope struct {
 	UpdatedAt  time.Time       `json:"updated_at" db:"updated_at"`
 }
 
+// PericopeDetail representa el detalle completo de una perícopa con todos sus versículos.
+type PericopeDetail struct {
+	ID         string          `json:"id"`
+	StudyID    string          `json:"study_id"`
+	Title      string          `json:"title"`
+	Context    PericopeContext `json:"context"`
+	OrderIndex int             `json:"order_index"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+	Verses     []Verse         `json:"verses"`
+}
+
+
 type CreatePericopeRequest struct {
 	StudyID    string          `json:"study_id" binding:"required"`
 	Title      string          `json:"title" binding:"required"`
 	Context    PericopeContext `json:"context"`
 	OrderIndex int             `json:"order_index"`
 }
-
 
 // Verse representa la referencia bíblica de una perícopa.
 type Verse struct {

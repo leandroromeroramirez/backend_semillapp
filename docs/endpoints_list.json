@@ -183,5 +183,52 @@
       "400": "{ error: \"campos obligatorios faltantes\" }",
       "401": "{ error: \"credenciales inválidas\" }"
     }
+  },
+  {
+    "name": "Create Verses (Bulk)",
+    "method": "POST",
+    "url": "/api/v1/verses",
+    "description": "Crea múltiples versículos vinculados a perícopas existentes de forma atómica.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "body": [
+      {
+        "pericope_id": "string (UUID)",
+        "reference": "string",
+        "text": "string",
+        "order_index": "integer"
+      }
+    ],
+    "response": {
+      "200": "OK",
+      "400": "{ error: \"error message\" }",
+      "401": "{ error: \"unauthorized\" }"
+    }
+  },
+  {
+    "name": "Get Pericope Detail",
+    "method": "GET",
+    "url": "/api/v1/studies/{study_id}/pericopes/{pericope_id}",
+    "description": "Obtiene toda la información de una perícopa junto con todos sus versículos relacionados en un solo JSON.",
+    "auth_required": true,
+    "tenant_required": true,
+    "headers": {
+      "Authorization": "Bearer <Supabase JWT Token>",
+      "X-Organization-Id": "<UUID de la Organización>"
+    },
+    "path_parameters": {
+      "study_id": "string (UUID del Estudio)",
+      "pericope_id": "string (UUID de la Perícopa)"
+    },
+    "response": {
+      "200": "{ id, study_id, title, context: [...], order_index, created_at, updated_at, verses: [{ id, pericope_id, reference, text, order_index, ... }] }",
+      "400": "{ error: \"error message\" }",
+      "401": "{ error: \"unauthorized\" }",
+      "404": "{ error: \"Pericope not found\" }"
+    }
   }
 ]

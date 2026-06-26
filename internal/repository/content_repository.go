@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,7 +17,8 @@ type ContentRepository interface {
 	CreateStudy(ctx context.Context, s *domain.CreateStudyRequest) (*domain.Study, error)
 	ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error)
 	CreatePericope(ctx context.Context, p *domain.CreatePericopeRequest) (*domain.Pericope, error)
-	CreateVerse(ctx context.Context, v *domain.CreateVerseRequest) (*domain.Verse, error)
+	CreateVerse(ctx context.Context, verses []domain.CreateVerseRequest) error
+	GetPericopeDetail(ctx context.Context, orgID string, studyID string, pericopeID string) (*domain.PericopeDetail, error)
 }
 
 type contentRepository struct {
@@ -191,41 +193,48 @@ func (r *contentRepository) CreatePericope(ctx context.Context, p *domain.Create
 	return pericope, nil
 }
 
-func (r *contentRepository) CreateVerse(ctx context.Context, v *domain.CreateVerseRequest) (*domain.Verse, error) {
+func (r *contentRepository) CreateVerse(ctx context.Context, verses []domain.CreateVerseRequest) error {
 	if r.db == nil {
 		// Mock Mode
-		return &domain.Verse{
-			ID:         "mock-verse-id",
-			PericopeID: v.PericopeID,
-			Reference:  v.Reference,
-			Text:       v.Text,
-			OrderIndex: v.OrderIndex,
-		}, nil
+		return nil
 	}
 
-	verseID := uuid.New().String()
-	now := time.Now()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // Se revierte automáticamente si ocurre algún pánico o retorno antes de Commit
 
-	verse := &domain.Verse{
-		ID:         verseID,
-		PericopeID: v.PericopeID,
-		Reference:  v.Reference,
-		Text:       v.Text,
-		OrderIndex: v.OrderIndex,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+	// Validar que todas las pericopes referenciadas existan en la BD
+	uniquePericopes := make(map[string]bool)
+	for _, v := range verses {
+		uniquePericopes[v.PericopeID] = true
+	}
+
+	for pericopeID := range uniquePericopes {
+		var id string
+		err := tx.QueryRowContext(ctx, "SELECT id FROM pericopes WHERE id = ?", pericopeID).Scan(&id)
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("pericope not found: %s", pericopeID)
+		} else if err != nil {
+			return err
+		}
 	}
 
 	query := `
 		INSERT INTO verses (id, pericope_id, reference, text, order_index)
 		VALUES (?, ?, ?, ?, ?)
 	`
-	_, err := r.db.ExecContext(ctx, query, verse.ID, verse.PericopeID, verse.Reference, verse.Text, verse.OrderIndex)
-	if err != nil {
-		return nil, err
+
+	for _, v := range verses {
+		verseID := uuid.New().String()
+		_, err := tx.ExecContext(ctx, query, verseID, v.PericopeID, v.Reference, v.Text, v.OrderIndex)
+		if err != nil {
+			return err
+		}
 	}
 
-	return verse, nil
+	return tx.Commit()
 }
 
 func (r *contentRepository) ListStudiesByProgram(ctx context.Context, orgID string, programID string) ([]domain.Study, error) {
@@ -266,4 +275,77 @@ func (r *contentRepository) ListStudiesByProgram(ctx context.Context, orgID stri
 	}
 
 	return studies, nil
+}
+
+func (r *contentRepository) GetPericopeDetail(ctx context.Context, orgID string, studyID string, pericopeID string) (*domain.PericopeDetail, error) {
+	if r.db == nil {
+		// Mock Mode
+		now := time.Now()
+		return &domain.PericopeDetail{
+			ID:         pericopeID,
+			StudyID:    studyID,
+			Title:      "Mock Pericope Detail",
+			Context:    nil,
+			OrderIndex: 1,
+			CreatedAt:  now,
+			UpdatedAt:  now,
+			Verses: []domain.Verse{
+				{
+					ID:         "mock-verse-1",
+					PericopeID: pericopeID,
+					Reference:  "Génesis 1:1",
+					Text:       "En el principio creó Dios los cielos y la tierra.",
+					OrderIndex: 1,
+					CreatedAt:  now,
+					UpdatedAt:  now,
+				},
+			},
+		}, nil
+	}
+
+	// 1. Obtener la perícopa asegurando que pertenezca a la organización (multi-tenancy)
+	pericopeQuery := `
+		SELECT p.id, p.study_id, p.title, p.context, p.order_index, p.created_at, p.updated_at
+		FROM pericopes p
+		JOIN studies s ON p.study_id = s.id
+		JOIN programs pr ON s.program_id = pr.id
+		WHERE p.id = ? AND p.study_id = ? AND pr.organization_id = ?
+	`
+
+	var p domain.PericopeDetail
+	err := r.db.QueryRowContext(ctx, pericopeQuery, pericopeID, studyID, orgID).Scan(
+		&p.ID, &p.StudyID, &p.Title, &p.Context, &p.OrderIndex, &p.CreatedAt, &p.UpdatedAt,
+	)
+	if err == sql.ErrNoRows {
+		return nil, domain.ErrNotFound
+	} else if err != nil {
+		return nil, err
+	}
+
+	// 2. Obtener los versículos asociados
+	versesQuery := `
+		SELECT id, pericope_id, reference, text, order_index, created_at, updated_at
+		FROM verses
+		WHERE pericope_id = ?
+		ORDER BY order_index ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, versesQuery, pericopeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var verses []domain.Verse
+	for rows.Next() {
+		var v domain.Verse
+		err := rows.Scan(&v.ID, &v.PericopeID, &v.Reference, &v.Text, &v.OrderIndex, &v.CreatedAt, &v.UpdatedAt)
+		if err != nil {
+			return nil, err
+		}
+		verses = append(verses, v)
+	}
+
+	p.Verses = verses
+	return &p, nil
 }

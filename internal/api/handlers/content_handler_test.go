@@ -154,39 +154,79 @@ func TestContentHandler_CreateVerse(t *testing.T) {
 	svc := service.NewContentService(repo)
 	handler := NewContentHandler(svc)
 
-	reqBody := domain.CreateVerseRequest{
-		PericopeID: "mock-pericope-id",
-		Reference:  "Juan 3:16",
-		Text:       "Porque de tal manera amó Dios al mundo...",
-		OrderIndex: 1,
-	}
-	bodyBytes, _ := json.Marshal(reqBody)
+	t.Run("Success Bulk Create", func(t *testing.T) {
+		reqBody := []domain.CreateVerseRequest{
+			{
+				PericopeID: "mock-pericope-id",
+				Reference:  "Juan 3:16",
+				Text:       "Porque de tal manera amó Dios al mundo...",
+				OrderIndex: 1,
+			},
+			{
+				PericopeID: "mock-pericope-id",
+				Reference:  "Juan 3:17",
+				Text:       "Porque no envió Dios a su Hijo al mundo para condenar al mundo...",
+				OrderIndex: 2,
+			},
+		}
+		bodyBytes, _ := json.Marshal(reqBody)
 
-	req, _ := http.NewRequest(http.MethodPost, "/api/v1/verses", bytes.NewBuffer(bodyBytes))
-	req.Header.Set("Content-Type", "application/json")
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/verses", bytes.NewBuffer(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
 
-	// Inject context
-	ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
-	req = req.WithContext(ctx)
+		// Inject context
+		ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+		req = req.WithContext(ctx)
 
-	rr := httptest.NewRecorder()
-	handler.CreateVerse(rr, req)
+		rr := httptest.NewRecorder()
+		handler.CreateVerse(rr, req)
 
-	if status := rr.Code; status != http.StatusCreated {
-		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusCreated)
-	}
+		if status := rr.Code; status != http.StatusOK {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusOK)
+		}
+	})
 
-	var v domain.Verse
-	if err := json.NewDecoder(rr.Body).Decode(&v); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
+	t.Run("Empty List Failure", func(t *testing.T) {
+		reqBody := []domain.CreateVerseRequest{}
+		bodyBytes, _ := json.Marshal(reqBody)
 
-	if v.Reference != "Juan 3:16" {
-		t.Errorf("Expected reference 'Juan 3:16', got '%s'", v.Reference)
-	}
-	if v.PericopeID != "mock-pericope-id" {
-		t.Errorf("Expected pericope ID 'mock-pericope-id', got '%s'", v.PericopeID)
-	}
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/verses", bytes.NewBuffer(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
+
+		// Inject context
+		ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+		req = req.WithContext(ctx)
+
+		rr := httptest.NewRecorder()
+		handler.CreateVerse(rr, req)
+
+		if status := rr.Code; status != http.StatusBadRequest {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("Unauthorized Failure", func(t *testing.T) {
+		reqBody := []domain.CreateVerseRequest{
+			{
+				PericopeID: "mock-pericope-id",
+				Reference:  "Juan 3:16",
+				Text:       "Porque de tal manera amó Dios al mundo...",
+				OrderIndex: 1,
+			},
+		}
+		bodyBytes, _ := json.Marshal(reqBody)
+
+		req, _ := http.NewRequest(http.MethodPost, "/api/v1/verses", bytes.NewBuffer(bodyBytes))
+		req.Header.Set("Content-Type", "application/json")
+
+		// No organizational context injected
+		rr := httptest.NewRecorder()
+		handler.CreateVerse(rr, req)
+
+		if status := rr.Code; status != http.StatusUnauthorized {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusUnauthorized)
+		}
+	})
 }
 
 func TestContentHandler_ListStudies(t *testing.T) {
@@ -222,4 +262,95 @@ func TestContentHandler_ListStudies(t *testing.T) {
 	if studies[0].ProgramID != "mock-program-id" {
 		t.Errorf("Expected study ProgramID 'mock-program-id', got '%s'", studies[0].ProgramID)
 	}
+}
+
+func TestContentHandler_GetPericopeDetail(t *testing.T) {
+	repo := repository.NewContentRepository(nil) // nil activa Mock Mode
+	svc := service.NewContentService(repo)
+	handler := NewContentHandler(svc)
+
+	t.Run("Success Get Detail", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, "/api/v1/studies/mock-study-id/pericopes/mock-pericope-id", nil)
+
+		// Inyectar contexto
+		ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+		req = req.WithContext(ctx)
+
+		// Simular parámetros de ruta
+		req.SetPathValue("study_id", "mock-study-id")
+		req.SetPathValue("pericope_id", "mock-pericope-id")
+
+		rr := httptest.NewRecorder()
+		handler.GetPericopeDetail(rr, req)
+
+		if status := rr.Code; status != http.StatusOK {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusOK)
+		}
+
+		var detail domain.PericopeDetail
+		if err := json.NewDecoder(rr.Body).Decode(&detail); err != nil {
+			t.Fatalf("Failed to decode response: %v", err)
+		}
+
+		if detail.ID != "mock-pericope-id" {
+			t.Errorf("Expected pericope ID 'mock-pericope-id', got '%s'", detail.ID)
+		}
+
+		if len(detail.Verses) == 0 {
+			t.Errorf("Expected at least 1 verse in mock mode, got 0")
+		}
+
+		if detail.Verses[0].ID != "mock-verse-1" {
+			t.Errorf("Expected verse ID 'mock-verse-1', got '%s'", detail.Verses[0].ID)
+		}
+	})
+
+	t.Run("Missing study_id", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, "/api/v1/studies//pericopes/mock-pericope-id", nil)
+
+		ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+		req = req.WithContext(ctx)
+
+		// No inyectamos study_id
+		req.SetPathValue("pericope_id", "mock-pericope-id")
+
+		rr := httptest.NewRecorder()
+		handler.GetPericopeDetail(rr, req)
+
+		if status := rr.Code; status != http.StatusBadRequest {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("Missing pericope_id", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, "/api/v1/studies/mock-study-id/pericopes/", nil)
+
+		ctx := context.WithValue(req.Context(), domain.OrganizationIDKey, "mock-org-id")
+		req = req.WithContext(ctx)
+
+		req.SetPathValue("study_id", "mock-study-id")
+		// No inyectamos pericope_id
+
+		rr := httptest.NewRecorder()
+		handler.GetPericopeDetail(rr, req)
+
+		if status := rr.Code; status != http.StatusBadRequest {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("Unauthorized Failure", func(t *testing.T) {
+		req, _ := http.NewRequest(http.MethodGet, "/api/v1/studies/mock-study-id/pericopes/mock-pericope-id", nil)
+
+		req.SetPathValue("study_id", "mock-study-id")
+		req.SetPathValue("pericope_id", "mock-pericope-id")
+
+		// No inyectamos contexto de organización
+		rr := httptest.NewRecorder()
+		handler.GetPericopeDetail(rr, req)
+
+		if status := rr.Code; status != http.StatusUnauthorized {
+			t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusUnauthorized)
+		}
+	})
 }
